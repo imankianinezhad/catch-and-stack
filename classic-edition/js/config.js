@@ -14,7 +14,12 @@ CS.THEMES = {
       cup:    { name: 'Cup',    points: 30, weight: 14, base: 72, wind: 1.1, w: 64,  h: 36,   step: 34,   img: 'cup',    shards: ['shard-cup-0', 'shard-cup-1', 'shard-cup-2'], color: '#ff8a2b' },
       spoon:  { name: 'Spoon',  points: 5,  weight: 12, base: 86, wind: 0.85, w: 100, h: 15.1, step: 12.4, img: 'spoon',  shards: ['spoon'], color: '#a56bd6' }
     },
-    special: { star: { w: 46, h: 44.4, img: 'bonus-star', chance: 0.035, bonus: 50 } }
+    special: {
+      star: { w: 46, h: 44.4, img: 'bonus-star', chance: 0.035, bonus: 50 },
+      // helpers: chance is the share of falling items, 0.01 = 1%. How long they last is in CS.LEVELS.helperTime
+      glue: { name: 'Glue', w: 46, h: 46, img: 'glue', file: 'assets/glue.svg', chance: 0.01, color: '#f0b429' },
+      slow: { name: 'Slowdown', w: 46, h: 46, img: 'slow', file: 'assets/slow.svg', chance: 0.05, color: '#4fa8f0', rate: 0.5 }   // rate: falling speed while it runs
+    }
   }
 };
 CS.FUTURE_THEMES = ['Library', 'Toy Room', 'Grocery Store', 'Workshop', 'Garden', 'Space', 'Aquarium'];
@@ -50,6 +55,7 @@ CS.LEVELS = {
   interval:     [0.90, 0.78, 0.70],   // seconds between objects
   match:        [0.74, 0.58, 0.40],   // chance that the next object matches the stack
   maxMisses:    [1, 3, 4],            // most non-matching objects in a row
+  helperTime:   [30, 20, 10],         // seconds that Glue and Slowdown last
   calm:         [0.45, 0.30, 0.15],   // chance of each wind strength
   lowWind:      [0.40, 0.40, 0.40],
   highWind:     [0.15, 0.30, 0.45]

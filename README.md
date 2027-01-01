@@ -5,6 +5,7 @@
       js/config.js      Every tunable number. CS.LEVELS holds Easy, Medium and Hard side by side
       js/physics.js     Stack (bending, sliding, tipping) and wind
       js/               sim (rules), render, audio, storage (saves), main (screens)
+      assets/           Glue and Slowdown pictures
     endless-edition/    The new game, with its own code.
       js/config.js      Every tunable number: objects, power-ups, levels, milestones, physics, spawning
       js/physics.js     Stack: mass, grip, centre of gravity, slipping, wobble

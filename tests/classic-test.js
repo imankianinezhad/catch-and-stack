@@ -46,4 +46,11 @@ for(const d of[50,100])ok(save(d,still)==='fail'&&save(d,(s,i)=>s.dragTo(330))==
 const g=[0,50,100].map(d=>{let own=0,all=0,v=mk(1,d).speed;const s=mk(3,d);s.type='plate';for(let i=0;i<4000;i++){all++;own+=s.pick()==='plate'}return[v,own/all]});console.log('  speed, match share',g.map(x=>x.map(v=>v.toFixed(2)).join('/')).join('  '));
 ok(g[0][0]<g[1][0]&&g[1][0]<g[2][0]&&g[0][1]>g[1][1]&&g[1][1]>g[2][1],'faster objects and fewer matches as it gets harder');
 {const s=mk(5,50),c=[0,0,0],dirs=new Set;let p=-1;for(let i=0;i<120*600;i++){s.wind.step(1/120,[s.p.calm,s.p.lowWind,s.p.highWind]);c[s.wind.power]++;if(s.wind.power)dirs.add(s.wind.dir)}ok(c.every(x=>x>5000)&&dirs.size===2,'all three winds and both directions happen')}
+// helpers
+for(const[d,t]of[[0,30],[50,20],[100,10]]){const s=mk(1,d);s.wind.left=99;drop(s,'glue');drop(s,'slow');ok(Math.abs(s.helpers.glue-t)<.02&&Math.abs(s.helpers.slow-t)<.02&&s.lives===3&&!s.type,'helpers last '+t+' s at '+d+' and do not start a pack');
+ let k=0;while(s.helpers.slow>0){s.spawnT=9;s.falling=[];s.step(1/60);k++}ok(Math.abs(k/60-t)<.1,'timer really runs '+(k/60).toFixed(1)+' s')}
+{const s=mk(1,100);drop(s,'plate');drop(s,'glue');ok(s.type==='plate'&&s.stack.length===1&&s.lives===3,'a helper never breaks a pack')}
+{const c={};let all=0;for(let k=1;k<=60;k++){const s=mk(k,50);s.cfg=Object.assign({},s.cfg,{spawn:Object.assign({},s.cfg.spawn,{pairChance:0})});for(let i=0;i<1000;i++){s.spawnT=0;s.falling=[];s.spawn(1/120);for(const f of s.falling){c[f.type]=(c[f.type]||0)+1;all++}}}const a=100*c.glue/all,b=100*c.slow/all;ok(Math.abs(a-1)<.15&&Math.abs(b-5)<.3,'share of falling items: glue '+a.toFixed(2)+'%, slowdown '+b.toFixed(2)+'%')}
+ok(types.every(t=>!run(100,t,1,(s,x)=>{s.helpers.glue=5;frantic(s,x)},2,{sec:10}).fell)&&types.every(t=>run(100,t,1,frantic,2).fell),'Glue: a full stack on Hard in high wind holds, and falls without it');
+{const s=mk(1,50),f=s.add('plate',100);s.spawnT=99;for(let i=0;i<120;i++)s.runHelpers(1/120);const y0=f.y;s.fall(1/60);const a=f.y-y0;s.helpers.slow=20;for(let i=0;i<240;i++)s.runHelpers(1/120);const y1=f.y;s.fall(1/60);ok(Math.abs((f.y-y1)/a-.5)<.01,'Slowdown halves the falling speed')}
 console.log(bad?bad+' FAILED':'all passed');

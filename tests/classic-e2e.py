@@ -35,6 +35,8 @@ with P() as p:
   g.evaluate("CS.debug.sim.falling=[];CS.debug.sim.type||0")
   if not g.evaluate("CS.debug.sim.type"): g.evaluate(DROP,'plate')
   ty=g.evaluate("CS.debug.sim.type");g.evaluate("([d,t])=>{const f=eval(d);for(let i=0;i<7;i++)f(t)}",[DROP,ty]);g.wait_for_timeout(700);shot('play')
+  g.evaluate("CS.debug.sim.falling=[]");g.evaluate(DROP,'glue');g.evaluate(DROP,'slow');g.wait_for_timeout(700);ok(g.is_visible('#chipGlue') and g.is_visible('#chipSlow') and int(g.inner_text('#chipSlow b')) in (29,30),'both timers show');g.evaluate("CS.debug.sim.add('glue',90).y=330;CS.debug.sim.add('slow',300).y=300");g.wait_for_timeout(60);shot('helpers')
+  g.evaluate("CS.debug.sim.falling=[];CS.debug.sim.helpers.glue=CS.debug.sim.helpers.slow=.05");g.wait_for_timeout(300);ok(not g.is_visible('#chipGlue') and not g.is_visible('#chipSlow'),'timers disappear at zero')
   ok(g.inner_text('#hudScore')=='0','no points before completion')
   g.click('#btnPause');t0=g.evaluate('CS.debug.sim.t');g.wait_for_timeout(300);ok(g.evaluate('CS.debug.sim.t')==t0 and g.is_visible('#pause'),'pause stops the game');shot('pause')
   g.click('#pause [data-open=sound]');shot('sound');g.click('label.sw:has(#musicOn)');ok(g.evaluate('!CS.audio.settings.musicOn&&CS.audio.settings.sfxOn'),'music off, effects still on')

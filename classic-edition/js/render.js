@@ -58,6 +58,7 @@
       g.setTransform(this.k, 0, 0, this.k, (this.ox + sx) * this.k, sy * this.k);
       const st = sim.state, H = sim.hero, playing = st === 'play';
 
+      if (playing && sim.slowK < 0.98) { g.fillStyle = 'rgba(79,168,240,' + (0.3 * (1 - sim.slowK)).toFixed(3) + ')'; g.fillRect(-this.ox, 0, this.full, sim.H); }
       if (playing) this.wind(sim, dt);
 
       // goal line
@@ -69,9 +70,10 @@
         const right = H.x + half + 44 < sim.W; g.textAlign = right ? 'left' : 'right'; g.fillText('Goal', H.x + (right ? half + 7 : -half - 7), y + 1);
       }
       const sorted = sim.falling, objs = f => {
-        const d = f.type === 'star' ? th.special.star : th.objects[f.type];
-        if (f.type === 'star') this.pic('fx-sparkle', f.x, f.y, 86, 86, this.time, 0.45);
+        const d = th.special[f.type] || th.objects[f.type];
+        if (th.special[f.type]) this.pic('fx-sparkle', f.x, f.y, 86, 86, this.time, 0.45);
         this.pic(d.img, f.x, f.y, f.w, f.h, Math.sin(this.time * 2.4 + f.spin) * (f.type === 'star' ? 0.3 : 0.07));
+        if (d.name && th.special[f.type]) { g.font = '800 14px "Baloo 2",Nunito,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#fff8e6'; g.strokeText(d.name, f.x, f.y + 32); g.fillStyle = '#43203f'; g.fillText(d.name, f.x, f.y + 32); }
       };
       for (const f of sorted) if (f.passed) objs(f);
 
@@ -101,6 +103,10 @@
             const top = n - i, wave = sim.t - sim.stack[n - 1].at, hop = top < 6 && wave < 0.22 ? Math.sin(wave / 0.22 * Math.PI) * -1.6 : 0;
             const jig = sim.warning ? Math.sin(this.time * 38 + i) * 0.012 : 0;
             this.pic(d.img, x, y - hop, d.w, d.h, q0.r + jig);
+            if (sim.helpers.glue > 0) {                        // drops of glue along the lower edge
+              g.save(); g.translate(x, y); g.rotate(q0.r); g.fillStyle = '#f0b429'; g.strokeStyle = '#a86a00'; g.lineWidth = 1.5;
+              for (let e = -1; e < 2; e++) { g.beginPath(); g.ellipse(e * d.base * 0.27 + (i % 3 - 1) * 3, d.step / 2, 5, 3.6, 0, 0, 7); g.fill(); g.stroke(); } g.restore();
+            }
           }
           if (sim.warning) this.pic('fx-drops', sim.topX + 58 * (sim.topX > sim.W - 100 ? -1 : 1), sim.topY + 8 + Math.sin(this.time * 9) * 4, 44, 44);
         }
@@ -125,7 +131,7 @@
       this.parts = this.parts.filter(p => p.age < p.life);
       for (const t of this.texts) {
         t.age += dt; const f = t.age / t.life, k = Math.min(1, f * 6);
-        g.save(); g.globalAlpha = Math.max(0, Math.min(1, (1 - f) * 3)); g.translate(Math.max(74, Math.min(sim.W - 74, t.x)), t.y - 34 * f); g.scale(0.6 + 0.4 * k, 0.6 + 0.4 * k);
+        g.save(); g.globalAlpha = Math.max(0, Math.min(1, (1 - f) * 3)); g.translate(Math.max(92, Math.min(sim.W - 92, t.x)), t.y - 34 * f); g.scale(0.6 + 0.4 * k, 0.6 + 0.4 * k);
         g.font = '800 ' + t.size + 'px "Baloo 2",Nunito,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = '#43203f'; g.strokeText(t.text, 0, 0); g.fillStyle = t.color; g.fillText(t.text, 0, 0); g.restore();
       }
       this.texts = this.texts.filter(t => t.age < t.life);

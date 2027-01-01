@@ -58,6 +58,13 @@
     e.setAttribute('aria-label', text + (power ? (dir < 0 ? ', blowing left' : ', blowing right') : ''));
   }
 
+  // ---- helper timers (Glue and Slowdown) ----
+  const CHIPS = { glue: $('chipGlue'), slow: $('chipSlow') };
+  function chips() {
+    for (const k in CHIPS) { const left = sim.helpers[k], e = CHIPS[k]; e.hidden = !(left > 0); if (e.hidden) continue;
+      e.style.setProperty('--p', Math.min(1, left / sim.p.helperTime).toFixed(3)); e.classList.toggle('end', left < 3); const t = String(Math.ceil(left)), b = e.querySelector('b'); if (b.textContent !== t) b.textContent = t; }
+  }
+
   let picked = save.avatar;
   function openProfile() {
     picked = save.avatar; $('nick').value = save.nick; $('profileTitle').textContent = save.nick ? 'Edit player' : "Who's playing?"; $('btnSaveProfile').textContent = save.nick ? 'Save' : "Let's go!";
@@ -93,7 +100,7 @@
   let counted = null;
   function start() {
     if (!save.helpSeen) { back = 'play'; show('help'); return; }
-    save.games++; store(); view.clearFx(); sim.reset(save.difficulty); windSign(); mode = 'play'; paused = false; counted = {}; keysDown.clear();
+    save.games++; store(); view.clearFx(); sim.reset(save.difficulty); windSign(); chips(); mode = 'play'; paused = false; counted = {}; keysDown.clear();
     $('success').hidden = true; $('hud').hidden = false; $('danger').hidden = true; show(null); hearts(3); measure(); sim.hero.x = sim.hero.tx = sim.W / 2; hud(true); A.scene('game'); A.duck(1); A.play('start'); note('Catch & Stack!');
   }
   let paused = false;
@@ -120,6 +127,7 @@
   let timers = [];
   const later = (ms, f) => timers.push({ ms: ms / 1000, f });      // runs on game time, so pausing also pauses it
 
+  const look = type => theme.special[type] || theme.objects[type];
   const cheer = ['Great Catch!', 'Nice One!', 'Lovely!'], onEvent = {
     first(e) { A.play('first'); A.play('catch', 0); view.fx('fx-star', e.x, e.y, 60); view.say(theme.objects[e.type].name + ' Pack!', e.x, e.y - 30, '#ffc93f', true); },
     catch(e) {
@@ -129,12 +137,14 @@
       else if (e.n % 6 === 0) view.say('Keep Stacking!', e.x, e.y - 26);
     },
     star(e) { A.play('star'); view.fx('fx-star', e.x, e.y, 90, 0.6); view.say('Star Bonus!', e.x, e.y - 26, '#ffc93f', true); },
-    miss(e) { view.add({ img: e.type === 'star' ? 'bonus-star' : theme.objects[e.type].img, x: e.x, y: e.y - 8, w: 40, h: 40 * (e.type === 'star' ? 0.97 : theme.objects[e.type].h / theme.objects[e.type].w), vy: -90, g: 500, vr: 3, life: 0.4 }); },
+    miss(e) { view.add({ img: look(e.type).img, x: e.x, y: e.y - 8, w: 40, h: 40 * look(e.type).h / look(e.type).w, vy: -90, g: 500, vr: 3, life: 0.4 }); },
     wobble() { A.play('wobble'); note("Careful!\nIt's Wobbling!", true, '', true); },
     steady() { view.say('Phew!', sim.topX, sim.topY - 24, '#8fd0f5'); },
+    helper(e) { const d = look(e.type); A.play(e.type); view.fx('fx-star', e.x, e.y, 80, 0.6); view.say(d.name + '!', e.x, e.y - 26, d.color, true); chips(); },
+    helperEnd() { A.play('helperEnd'); chips(); },
     wind(e) { windSign(); if (e.power === 2) A.play('whoosh'); const el = $('wind'); el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); },
     wrong(e) { A.play('wrong'); view.fx('fx-burst', e.x, e.y, 110); },
-    clear(e) { for (const f of e.items) { const d = f.type === 'star' ? theme.special.star : theme.objects[f.type]; view.add({ img: d.img, x: f.x, y: f.y, w: f.w, h: f.h, vy: 60, life: 0.35 }); } },
+    clear(e) { for (const f of e.items) { const d = look(f.type); view.add({ img: d.img, x: f.x, y: f.y, w: f.w, h: f.h, vy: 60, life: 0.35 }); } },
     fail(e) {
       view.burstStack(e.items, e.type, e.dir, theme); view.shake = 0.6; later(260, () => view.fx('fx-dust', sim.hero.x, sim.floorY - 24, 110, 0.6));
       A.play('crash', e.items.length); A.play('life'); hearts(e.lives, true); hud(true); $('danger').hidden = true;
@@ -184,7 +194,7 @@
       for (const t of timers) t.ms -= DT; const due = timers.filter(t => t.ms <= 0); if (due.length) { timers = timers.filter(t => t.ms > 0); due.forEach(t => t.f()); }
       if (sim.events.length) { const ev = sim.events; sim.events = []; for (const e of ev) if (onEvent[e.t]) onEvent[e.t](e); }
     }
-    if (mode === 'play') { hud(); const w = sim.warning && sim.state === 'play'; $('danger').hidden = !w; if (w) { $('danger').style.opacity = 0.2 + 0.7 * sim.danger; A.tension(Math.min(1, sim.danger + 0.05)); } else A.tension(0); }
+    if (mode === 'play') { hud(); chips(); const w = sim.warning && sim.state === 'play'; $('danger').hidden = !w; if (w) { $('danger').style.opacity = 0.2 + 0.7 * sim.danger; A.tension(Math.min(1, sim.danger + 0.05)); } else A.tension(0); }
   }
   function frame(ts) {
     requestAnimationFrame(frame); const dt = last ? Math.min(0.1, (ts - last) / 1000) : 0; last = ts;
@@ -194,10 +204,12 @@
   // ---- load pictures ----
   const names = ['hero-stand', 'hero-run1', 'hero-wobble', 'hero-win', 'hero-sad', 'tray', 'bonus-star', 'wind-none', 'wind-low', 'wind-high', 'fx-star', 'fx-sparkle', 'fx-dust', 'fx-burst', 'fx-drops', 'fx-spiral'];
   for (const o of Object.values(theme.objects)) names.push(o.img, ...o.shards);
+  for (const o of Object.values(theme.special)) names.push(o.img);
+  const file = Object.fromEntries(Object.values(theme.special).filter(o => o.file).map(o => [o.img, o.file]));
   const images = {}, list = [...new Set(names)]; let done = 0;
-  Promise.all(list.map(n => new Promise(r => { const im = new Image(); im.onload = () => { images[n] = im; r(); }; im.onerror = r; im.src = '../shared-assets/img/' + n + '.webp'; }).then(() => { $('loadText').textContent = 'Setting the table… ' + Math.round(++done / list.length * 100) + '%'; }))).then(() => {
+  Promise.all(list.map(n => new Promise(r => { const im = new Image(); im.onload = () => { images[n] = im; r(); }; im.onerror = r; im.src = file[n] || '../shared-assets/img/' + n + '.webp'; }).then(() => { $('loadText').textContent = 'Setting the table… ' + Math.round(++done / list.length * 100) + '%'; }))).then(() => {
     view = new CS.View(stage, images); measure(); new ResizeObserver(() => { measure(); if (paused) view.draw(sim, 0); }).observe(app);
-    fillPlayer(); fillSound(); if (save.nick) { toMenu(); if (location.hash === '#play') start(); } else { mode = 'menu'; openProfile(); show('profile'); } requestAnimationFrame(frame);
+    fillPlayer(); fillSound(); if (save.nick) { toMenu(); } else { mode = 'menu'; openProfile(); show('profile'); } requestAnimationFrame(frame);
   });
   CS.debug = { get sim() { return sim; }, get view() { return view; }, get mode() { return mode; }, get paused() { return paused; }, tick, save };
 }

@@ -21,7 +21,7 @@
     // difficulty: 0 (Easy) to 100 (Hard)
     reset(difficulty) {
       if (difficulty != null) { this.difficulty = difficulty; this.p = CS.levelAt(difficulty); }
-      this.wind.reset();
+      this.wind.reset(); this.helpers = { glue: 0, slow: 0 }; this.slowK = 1;
       this.state = 'play'; this.t = 0; this.stateT = 0;
       this.score = 0; this.lives = this.cfg.lives; this.packs = 0;
       this.hero = { x: this.W / 2, tx: this.W / 2, v: 0, a: 0, dir: 0 };
@@ -43,7 +43,7 @@
     // the facts the physics needs about the current stack
     get body() {
       const p = Object.assign({}, this.p); p.inertia *= 1 + this.cfg.physics.perLevel * this.level;
-      return { items: this.stack, step: this.def.step, base: this.def.base, full: this.targetH, g: this.cfg.physics.gravity, p };
+      return { items: this.stack, step: this.def.step, base: this.def.base, full: this.targetH, g: this.cfg.physics.gravity, glued: this.helpers.glue > 0, p };
     }
     poses() { const b = this.body; return this.stack.map((_, i) => this.phys.pose(i, b)); }
     get top() { const n = this.stack.length; return n ? this.phys.pose(n - 1, this.body, n * this.def.step) : { x: 0, y: 0, r: 0 }; }
@@ -58,7 +58,7 @@
       this.stateT += dt;
       if (this.state === 'over') return;
       this.moveHero(dt);
-      if (this.state === 'play') { this.t += dt; this.blow(dt); this.balance(dt); if (this.state === 'play') { this.spawn(dt); this.fall(dt); } }
+      if (this.state === 'play') { this.t += dt; this.runHelpers(dt); this.blow(dt); this.balance(dt); if (this.state === 'play') { this.spawn(dt); this.fall(dt); } }
       else if (this.state === 'fail' && this.stateT >= this.cfg.time.fail) {
         if (this.lives <= 0) { this.setState('over'); this.emit('over'); } else { this.setState('play'); this.spawnT = 0.35; this.emit('ready'); }
       } else if (this.state === 'complete' && this.stateT >= this.cfg.time.complete) {
@@ -80,6 +80,11 @@
       h.a = (h.v - v0) / dt;
     }
 
+    // timers only run while the game is being played
+    runHelpers(dt) {
+      for (const k in this.helpers) if (this.helpers[k] > 0 && (this.helpers[k] -= dt) <= 0) { this.helpers[k] = 0; this.emit('helperEnd', { type: k }); }
+      this.slowK += ((this.helpers.slow > 0 ? this.theme.special.slow.rate : 1) - this.slowK) * Math.min(1, dt * 5);
+    }
     blow(dt) {
       const w = this.wind, p = this.p; w.step(dt, [p.calm, p.lowWind, p.highWind]);
       if (w.changed) { w.changed = false; this.emit('wind', { power: w.power, dir: w.dir }); }
@@ -104,16 +109,18 @@
       return names[0];
     }
     add(type, x) {
-      const d = type === 'star' ? this.theme.special.star : this.theme.objects[type];
+      const d = this.theme.special[type] || this.theme.objects[type];
       const f = { id: ++this.id, type, x, y: -30, w: d.w, h: d.h, vy: this.speed, passed: false, spin: this.rng() * 6 };
       this.falling.push(f); this.lastSpawn = f; return f;
     }
     get speed() { return (this.p.fallSpeed + this.p.fallPerLevel * this.level) * this.H / 800; }
     spawn(dt) {
-      this.spawnT -= dt; if (this.spawnT > 0) return;
+      this.spawnT -= dt * this.slowK; if (this.spawnT > 0) return;
       const s = this.cfg.spawn, r = this.rng, L = this.level, lo = 58, hi = this.W - 58;
       this.spawnT += Math.max(s.minInterval, this.p.interval - 0.025 * L);
-      if (r() < this.theme.special.star.chance && this.type && this.lastSpawn && this.lastSpawn.type !== 'star') { this.add('star', lo + r() * (hi - lo)); return; }
+      const sp = this.theme.special, roll = r(), helper = roll < sp.glue.chance ? 'glue' : roll < sp.glue.chance + sp.slow.chance ? 'slow' : null;
+      if (helper) { this.add(helper, lo + r() * (hi - lo)); return; }
+      if (r() < sp.star.chance && this.type && this.lastSpawn && this.lastSpawn.type !== 'star') { this.add('star', lo + r() * (hi - lo)); return; }
       const type = this.pick(), last = this.lastSpawn;
       let x = lo + r() * (hi - lo);
       // a different object never falls in the same lane as the one just before it
@@ -130,11 +137,11 @@
       const drift = this.p.windDrift * this.wind.v / this.cfg.wind.speeds[2];      // the wind carries falling objects along
       for (const f of this.falling) {
         f.x = clamp(f.x + drift * dt, 40, this.W - 40);
-        const b0 = f.y + f.h / 2; f.y += f.vy * dt; const b1 = f.y + f.h / 2;
+        const b0 = f.y + f.h / 2; f.y += f.vy * this.slowK * dt; const b1 = f.y + f.h / 2;
         if (f.passed || f.gone) continue;
         const top = this.topY;
         if (b1 >= top) {
-          const dx = f.x - this.topX, own = f.type === this.type || !this.type || f.type === 'star';
+          const dx = f.x - this.topX, own = f.type === this.type || !this.type || !!this.theme.special[f.type];
           const base = this.type ? this.def.w / 2 : this.cfg.hero.trayW / 2;
           const reach = own ? Math.max(48, (base + f.w / 2) * 0.72) : Math.max(28, (base + f.w / 2) * 0.5);
           if (b0 <= top + 12 && Math.abs(dx) <= reach) { f.gone = true; this.caught(f, dx); if (this.state !== 'play') return; }
@@ -147,12 +154,13 @@
 
     caught(f, dx) {
       if (f.type === 'star') { this.stars++; this.emit('star', { x: f.x, y: f.y }); return; }
+      if (f.type in this.helpers) { this.helpers[f.type] = this.p.helperTime; this.emit('helper', { x: f.x, y: f.y, type: f.type }); return; }
       if (this.type && f.type !== this.type) { this.emit('wrong', { x: f.x, y: f.y, type: f.type }); this.failPack('wrong', f); return; }
       const first = !this.type;
       if (first) { this.type = f.type; this.misses = 0; }
       const d = this.def, prev = this.stack.length ? this.stack[this.stack.length - 1].off : 0;
       const perfect = Math.abs(dx) < d.w * 0.14 + 8;
-      const off = clamp(prev * 0.85 + clamp(dx * this.p.landOff, -d.base * 0.2, d.base * 0.2), prev - d.base * 0.3, prev + d.base * 0.3);
+      const off = clamp(prev * 0.85 + clamp(dx * this.p.landOff * (this.helpers.glue > 0 ? 0.4 : 1), -d.base * 0.2, d.base * 0.2), prev - d.base * 0.3, prev + d.base * 0.3);
       this.stack.push({ off, from: { dx: f.x - this.hero.x, y: f.y }, at: this.t });
       this.phys.land(this.body, dx, f.vy);
       if (perfect) this.perfects++;

@@ -7,7 +7,7 @@ const S=x=>g.screenshot({path:`/tmp/w/${n}-${x}.png`}),W=ms=>g.waitForTimeout(ms
 // an old save from the first version must be carried into Classic
 await g.goto(U);await g.evaluate(()=>{localStorage.clear();localStorage.setItem('catch-and-stack-v1',JSON.stringify({nick:'Oldie',avatar:'bear',best:777,total:900,packs:3,games:4,items:60,bestPack:400,types:{plate:3},awards:{first:true},helpSeen:true,audio:{sfxOn:true,musicOn:false,master:.8,sfx:.9,music:.5}}))});await g.reload();
 ok(await g.innerText('#cBest')==='777','menu shows the old best score');
-await g.click('#openClassic');let f=await(await g.waitForSelector('#frame')).contentFrame();await f.waitForSelector('#menu:not([hidden])');ok(await f.innerText('#menuName')==='Oldie'&&await f.innerText('#menuBest')==='777','old save carried into Classic');await S('classicmenu');
+await g.click('#playClassic');let f=await(await g.waitForSelector('#frame')).contentFrame();await f.waitForSelector('#menu:not([hidden])');ok(await f.innerText('#menuName')==='Oldie'&&await f.innerText('#menuBest')==='777','old save carried into Classic');await S('classicmenu');
 await f.click('#btnPlay');await W(300);await f.click('#btnPause');await f.click('#btnQuit');await f.click('#btnModes');await W(100);
 let a=await LS();ok(a.catch_stack_classic_stats&&JSON.parse(a.catch_stack_classic_stats).games===5&&a['catch-and-stack-v1'].includes('"games":4'),'Classic uses its own keys, old save untouched');ok(await g.isVisible('#home')&&await g.innerText('#cGames')==='5','back to the game menu');
 // endless

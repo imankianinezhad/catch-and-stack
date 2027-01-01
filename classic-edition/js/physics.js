@@ -1,4 +1,5 @@
 // Stack physics. Units: 1 game unit is about 2.5 mm, time in seconds, mass is relative.
+// While Glue runs, the objects are bonded to each other and to the tray: they can bend, but not slide or tip.
 // Every step works out the real forces on the stack and then asks three questions:
 //   1. Bending:  how far does the column flex?      (damped spring, softer when the stack is taller)
 //   2. Sliding:  do objects slip on each other?     (Coulomb friction: slip when sideways force > grip x weight)
@@ -43,10 +44,15 @@
       const acc = -p.inertia * clamp(this.felt, -4500, 4500) + windAcc;      // in the tray's frame, things are thrown backwards
 
       // 1. bending
-      const w = clamp(p.stiffness * s.full / L, p.stiffness, 24);
+      const w = clamp(p.stiffness * s.full / L, p.stiffness, 24) * (s.glued ? 1.6 : 1);
       this.bendV += (-w * w * this.bend - 2 * p.damping * w * this.bendV + 1.5 * acc / Math.max(L, 60)) * dt;
       this.bend += this.bendV * dt;
       if (Math.abs(this.bend) > 0.24) { this.bend = clamp(this.bend, -0.24, 0.24); this.bendV = 0; }
+
+      if (s.glued) {                              // the bond closes an open gap and holds
+        this.slipV = this.rockV = this.load = 0; this.rock *= Math.exp(-7 * dt); if (this.rock < 0.004) { this.rock = 0; this.pivot = -1; }
+        return;
+      }
 
       // 2. sliding
       const grip = p.friction * s.g, pull = Math.abs(acc) - grip;

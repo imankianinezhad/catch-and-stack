@@ -99,3 +99,9 @@ dl{margin:0;display:grid;gap:4px}dl div{display:flex;justify-content:space-betwe
 #menu{justify-content:safe space-evenly}#menu .logo{width:min(66vw,300px,30vh)}#menu .mascot{height:min(19vh,190px)}
 @media(max-height:700px) and (min-height:521px){#menu .logo{width:min(50vw,23vh)}#menu .mascot{height:12vh}#levels,#levels button{height:58px}#levels img{height:56px}}
 @media(max-height:520px){#menu .mascot{display:none}#menu .logo{width:min(36vw,40vh)}.mid{gap:4px}#level{padding:2px 10px}#levels,#levels button{height:46px}#levels img{height:44px}#difficulty{height:30px}.best{font-size:15px}.best b{font-size:19px}}
+
+/* helper timers, opposite the wind indicator */
+#helpers{position:absolute;top:calc(100% + 6px);right:max(14px,env(safe-area-inset-right));display:flex;gap:10px}
+.chip{--p:1;position:relative;width:52px;height:52px;border-radius:50%;border:3px solid var(--ink);background:conic-gradient(var(--c) calc(var(--p)*360deg),#fff8e6 0);display:grid;place-items:center;animation:pop .25s}
+.chip img{width:34px;height:34px}.chip b{position:absolute;right:-8px;bottom:-5px;min-width:26px;text-align:center;background:var(--cream);border:2px solid var(--ink);border-radius:9px;font-size:14px;line-height:1.2;font-variant-numeric:tabular-nums}
+.chip.end{animation:blink .5s infinite alternate}@keyframes blink{to{opacity:.45}}

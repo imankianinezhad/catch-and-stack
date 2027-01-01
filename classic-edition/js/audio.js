@@ -68,6 +68,9 @@
       noise({ type: 'highpass', f: 5000, at: 0.4, d: 0.6, v: 0.09 });
     },
     bonus(i) { tone({ f: hz(86 + 2 * (i || 0)), d: 0.2, v: 0.14 }); tone({ f: hz(93 + 2 * (i || 0)), at: 0.06, d: 0.3, v: 0.12 }); },
+    slow() { tone({ f: 880, to: 220, d: 0.7, v: 0.2, type: 'triangle' }); [0, 0.22, 0.5].forEach(at => noise({ f: 2400, q: 6, at, d: 0.03, v: 0.18 })); },
+    glue() { [0, 0.11, 0.24].forEach((at, i) => tone({ f: 180 - i * 25, to: 420 - i * 60, at, slide: 0.09, d: 0.14, v: 0.26 })); noise({ type: 'lowpass', f: 500, d: 0.3, v: 0.16 }); },
+    helperEnd() { tone({ f: 660, to: 330, d: 0.25, v: 0.14, type: 'triangle' }); },
     whoosh() { noise({ f: 400, to: 3200, q: 1.2, d: 0.55, v: 0.2 }); tone({ f: 300, to: 1300, d: 0.5, v: 0.08 }); },
     over() { [[67, 0], [66, 0.22], [65, 0.44], [60, 0.7]].forEach(([m, at], i) => { tone({ f: hz(m), at, d: i === 3 ? 0.9 : 0.24, v: 0.22, type: 'triangle', vib: i === 3 ? 6 : 0, vibAmt: 9 }); tone({ f: hz(m - 12), at, d: i === 3 ? 0.9 : 0.24, v: 0.12, type: 'square' }); }); tone({ f: hz(79), at: 1.6, d: 0.3, v: 0.12 }); },
     start() { run([67, 72, 76, 79, 84], 0.06, { type: 'triangle', d: 0.2, v: 0.22 }); noise({ f: 700, to: 4000, d: 0.3, v: 0.1 }); },

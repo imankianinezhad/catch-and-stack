@@ -19,6 +19,7 @@
       <button class="ib" id="btnPause" aria-label="Pause"><img src="../shared-assets/img/i-pause.webp" alt=""></button>
     </div>
     <div class="pack"><img id="packIcon" alt="" hidden><span id="packName">Catch anything to start a pack</span><div class="bar" id="barWrap" hidden><i id="bar"></i></div><b id="packPct" hidden></b></div>
+    <div id="helpers"><div class="chip" id="chipGlue" role="img" aria-label="Glue is on" style="--c:#f0b429" hidden><img src="assets/glue.svg" alt=""><b></b></div><div class="chip" id="chipSlow" role="img" aria-label="Slowdown is on" style="--c:#4fa8f0" hidden><img src="assets/slow.svg" alt=""><b></b></div></div>
     <div id="wind" role="img" aria-label="No wind"><img id="windImg" src="../shared-assets/img/wind-none.webp" alt=""><span><b id="windText">No wind</b><i id="windArrow"><svg viewBox="0 0 16 16"><path d="M1 6h7V1l7 7-7 7v-5H1z"/></svg><svg viewBox="0 0 16 16"><path d="M1 6h7V1l7 7-7 7v-5H1z"/></svg><svg viewBox="0 0 16 16"><path d="M1 6h7V1l7 7-7 7v-5H1z"/></svg></i></span></div>
   </div>
   <div id="note" role="status" aria-live="polite"></div>
@@ -60,6 +61,8 @@
       <li><img src="../shared-assets/img/cup.webp" alt=""><span><b>Match</b> Catch only that type. A wrong item breaks the pack and costs a heart.</span></li>
       <li><img src="../shared-assets/img/fx-drops.webp" alt=""><span><b>Balance</b> Tall stacks tip over. If yours leans, move to the same side to get back under it.</span></li>
       <li><img src="../shared-assets/img/wind-high.webp" alt=""><span><b>Wind</b> The cloud shows how hard the wind blows and which way. It pushes your stack.</span></li>
+      <li><img src="assets/glue.svg" alt=""><span><b>Glue</b> Rare. The stack cannot fall over until the timer ends.</span></li>
+      <li><img src="assets/slow.svg" alt=""><span><b>Slowdown</b> Everything falls at half speed until the timer ends.</span></li>
       <li><img src="../shared-assets/img/bonus-star.webp" alt=""><span><b>Finish</b> Reach the Goal line to score. Star cookies add a bonus.</span></li>
     </ol>
     <button class="big" id="btnHelpOk">Got it!</button></div></section>
