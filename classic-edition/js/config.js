@@ -17,7 +17,7 @@ CS.THEMES = {
     special: {
       star: { w: 46, h: 44.4, img: 'bonus-star', chance: 0.035, bonus: 50 },
       // helpers: chance is the share of falling items, 0.01 = 1%. How long they last is in CS.LEVELS.helperTime
-      glue: { name: 'Glue', w: 46, h: 46, img: 'glue', file: 'assets/glue.svg', chance: 0.01, color: '#f0b429' },
+      glue: { name: 'Glue', w: 46, h: 46, img: 'glue', file: 'assets/glue.svg', chance: 0.03, color: '#f0b429' },
       slow: { name: 'Slowdown', w: 46, h: 46, img: 'slow', file: 'assets/slow.svg', chance: 0.05, color: '#4fa8f0', rate: 0.5 }   // rate: falling speed while it runs
     }
   }

@@ -61,7 +61,7 @@
       <li><img src="../shared-assets/img/cup.webp" alt=""><span><b>Match</b> Catch only that type. A wrong item breaks the pack and costs a heart.</span></li>
       <li><img src="../shared-assets/img/fx-drops.webp" alt=""><span><b>Balance</b> Tall stacks tip over. If yours leans, move to the same side to get back under it.</span></li>
       <li><img src="../shared-assets/img/wind-high.webp" alt=""><span><b>Wind</b> The cloud shows how hard the wind blows and which way. It pushes your stack.</span></li>
-      <li><img src="assets/glue.svg" alt=""><span><b>Glue</b> Rare. The stack cannot fall over until the timer ends.</span></li>
+      <li><img src="assets/glue.svg" alt=""><span><b>Glue</b> The stack cannot fall over until the timer ends.</span></li>
       <li><img src="assets/slow.svg" alt=""><span><b>Slowdown</b> Everything falls at half speed until the timer ends.</span></li>
       <li><img src="../shared-assets/img/bonus-star.webp" alt=""><span><b>Finish</b> Reach the Goal line to score. Star cookies add a bonus.</span></li>
     </ol>
@@ -80,7 +80,7 @@
     <button class="big" data-back>Done</button></div></section>
 
   <section class="screen shade" id="stats" hidden><div class="panel">
-    <h2>My stats</h2><dl id="statList"></dl><h3>Achievements</h3><ul id="awards"></ul><button class="big" data-back>Done</button></div></section>
+    <h2>My stats</h2><h3>Best score by level</h3><ul id="levelScores" class="scores"></ul><dl id="statList"></dl><h3>Achievements</h3><ul id="awards"></ul><button class="big" data-back>Done</button></div></section>
 
   <section class="screen shade" id="pause" hidden><div class="panel small">
     <h2>Paused</h2>
@@ -95,6 +95,7 @@
     <h2>Game over!</h2>
     <div class="who2"><img id="overAvatar" class="av" alt=""><span id="overName"></span><img class="sad" src="../shared-assets/img/hero-sad.webp" alt=""></div>
     <p class="final"><small>Final score</small><b id="overScore">0</b><em id="newBest" hidden>New best!</em></p>
+    <ul id="overScores" class="scores" aria-label="Best score by level"></ul>
     <dl id="overStats"></dl>
     <button class="big" id="btnAgain"><img src="../shared-assets/img/i-restart.webp" alt="">Play again</button>
     <button class="alt" id="btnMenu"><img src="../shared-assets/img/i-home.webp" alt="">Main menu</button></div></section>

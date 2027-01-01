@@ -5,10 +5,11 @@
   const avImg = a => '../shared-assets/img/av-' + a + '.webp', num = n => n.toLocaleString('en-US');
 
   // ---- saved data ----
-  const save = { nick: '', avatar: 'cat', best: 0, total: 0, packs: 0, games: 0, items: 0, bestPack: 0, types: {}, awards: {}, helpSeen: false, audio: {}, difficulty: 50 };
+  const save = { nick: '', avatar: 'cat', best: 0, total: 0, packs: 0, games: 0, items: 0, bestPack: 0, types: {}, awards: {}, helpSeen: false, audio: {}, difficulty: 50, levelBest: [0, 0, 0] };
   Object.assign(save, CS.storage.load());
   if (!AV.some(a => a[0] === save.avatar)) save.avatar = 'cat';
   save.difficulty = Number.isFinite(+save.difficulty) ? Math.max(0, Math.min(100, Math.round(+save.difficulty))) : 50;
+  save.levelBest = [0, 1, 2].map(i => Math.max(0, +(save.levelBest || [])[i] || 0));
   const store = () => CS.storage.save(save);
   A.set(save.audio);
 
@@ -80,8 +81,13 @@
   $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') saveProfile(); });
 
   const rows = r => r.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  // best score on each level, with its picture; 'now' marks the level just played
+  const LEVEL_PIC = ['lv-egg', 'lv-chick', 'lv-eagle'], LEVEL_HARD = ['Easy', 'Medium', 'Hard'];
+  const scoreList = now => CS.LEVEL_NAMES.map((n, i) => `<li class="${i === now ? 'now' : ''}"><img src="../shared-assets/img/${LEVEL_PIC[i]}.webp" alt=""><span><b>${n}</b>${LEVEL_HARD[i]}</span><strong>${save.levelBest[i] ? num(save.levelBest[i]) : '–'}</strong></li>`).join('');
+  const keepBest = () => { const i = CS.levelIndex(sim.difficulty); save.best = Math.max(save.best, sim.score); save.levelBest[i] = Math.max(save.levelBest[i], sim.score); };
   function fillStats() {
-    $('statList').innerHTML = rows([['Best score', num(save.best)], ['Total score', num(save.total)], ['Completed packs', num(save.packs)], ['Best pack', num(save.bestPack)], ['Items stacked', num(save.items)], ['Games played', num(save.games)]]);
+    $('levelScores').innerHTML = scoreList(-1);
+    $('statList').innerHTML = rows([['Best score overall', num(save.best)], ['Total score', num(save.total)], ['Completed packs', num(save.packs)], ['Best pack', num(save.bestPack)], ['Items stacked', num(save.items)], ['Games played', num(save.games)]]);
     $('awards').innerHTML = Object.entries(AWARDS).map(([k, [n, d]]) => `<li class="${save.awards[k] ? '' : 'no'}"><img src="../shared-assets/img/${save.awards[k] ? 'i-trophy' : 'i-lock'}.webp" alt="${save.awards[k] ? 'Unlocked' : 'Locked'}"><span><b>${n}</b>${d}</span></li>`).join('');
   }
   $('themeList').innerHTML = '<div class="theme on"><span>Kitchen<small>Playing now</small></span></div>' + CS.FUTURE_THEMES.map(t => `<div class="theme soon"><span>${t}<small>Coming soon</small></span><img src="../shared-assets/img/i-lock.webp" alt=""></div>`).join('');
@@ -100,18 +106,17 @@
   let counted = null;
   function start() {
     if (!save.helpSeen) { back = 'play'; show('help'); return; }
-    save.games++; store(); view.clearFx(); sim.reset(save.difficulty); windSign(); chips(); mode = 'play'; paused = false; counted = {}; keysDown.clear();
+    save.games++; store(); view.clearFx(); sim.reset(save.difficulty); windSign(); chips(); mode = 'play'; paused = false; counted = { best: save.levelBest[CS.levelIndex(sim.difficulty)] }; keysDown.clear();
     $('success').hidden = true; $('hud').hidden = false; $('danger').hidden = true; show(null); hearts(3); measure(); sim.hero.x = sim.hero.tx = sim.W / 2; hud(true); A.scene('game'); A.duck(1); A.play('start'); note('Catch & Stack!');
   }
   let paused = false;
   function pause() { if (mode !== 'play' || paused || sim.state === 'over') return; paused = true; keysDown.clear(); sim.keys(0); drag = null; A.duck(0.35); show('pause'); }
   function resume() { paused = false; last = 0; A.duck(1); show(null); }
   function finish() {
-    mode = 'over'; const isBest = sim.score > 0 && sim.score >= save.best && sim.score > startBest(); save.best = Math.max(save.best, sim.score); store();
-    $('overScore').textContent = num(sim.score); $('newBest').hidden = !isBest; $('overStats').innerHTML = rows([['Level', CS.LEVEL_NAMES[CS.levelIndex(sim.difficulty)]], ['Completed packs', sim.packs], ['Best score', num(save.best)], ['Lives lost', CS.CFG.lives - sim.lives]]);
+    mode = 'over'; const lv = CS.levelIndex(sim.difficulty), isBest = sim.score > counted.best; keepBest(); store();
+    $('overScore').textContent = num(sim.score); $('newBest').hidden = !isBest; $('newBest').textContent = 'New best on ' + CS.LEVEL_NAMES[lv] + '!'; $('overScores').innerHTML = scoreList(lv); $('overStats').innerHTML = rows([['Completed packs', sim.packs], ['Lives lost', CS.CFG.lives - sim.lives]]);
     $('danger').hidden = true; A.duck(0.5); show('over');
   }
-  const startBest = () => counted.best == null ? -1 : counted.best;
 
   function hearts(n, hit) { $('hearts').innerHTML = [0, 1, 2].map(i => `<img src="../shared-assets/img/heart-${i < n ? 'full' : 'empty'}.webp" alt=""${hit && i === n ? ' class="hit"' : ''}>`).join(''); $('hearts').setAttribute('aria-label', n + (n === 1 ? ' life' : ' lives')); }
   let hudKey = '';
@@ -152,8 +157,8 @@
       if (navigator.vibrate) try { navigator.vibrate(80); } catch {}
     },
     complete(r) {
-      clearNote(); $('danger').hidden = true; if (counted.best == null) counted.best = save.best;
-      save.packs++; save.total += r.total; save.items += r.n; save.bestPack = Math.max(save.bestPack, r.total); save.types[r.type] = (save.types[r.type] || 0) + 1; save.best = Math.max(save.best, sim.score); store();
+      clearNote(); $('danger').hidden = true;
+      save.packs++; save.total += r.total; save.items += r.n; save.bestPack = Math.max(save.bestPack, r.total); save.types[r.type] = (save.types[r.type] || 0) + 1; keepBest(); store();
       A.duck(0.45); A.play('complete'); view.confetti(sim.hero.x, sim.baseY - 60, 90); view.fx('fx-sparkle', sim.hero.x, sim.topY, 200, 0.7);
       const d = theme.objects[r.type]; $('sumLine').textContent = r.n + ' ' + (r.n === 1 ? d.name : r.type === 'glass' ? 'Glasses' : d.name + 's') + ' × ' + r.value + ' = ' + num(r.base); $('sumBonus').innerHTML = ''; $('sumTotal').textContent = num(r.base); $('success').querySelector('h2').textContent = r.steady ? 'Perfect Stack!' : 'Pack Complete!';
       later(350, () => { $('success').hidden = false; }); let sum = r.base;
@@ -162,7 +167,7 @@
       later(2900, () => { award('first'); if (r.steady) award('steady'); if (r.stars) award('star'); if (sim.packs >= 3) award('three'); if (sim.score >= 1000) award('score'); if (Object.keys(theme.objects).every(t => save.types[t])) award('all'); });
     },
     ready() { hud(true); if (sim.packs || sim.lives < 3) note('New Pack!'); },
-    over() { A.play('over'); if (counted.best == null) counted.best = save.best; finish(); }
+    over() { A.play('over'); finish(); }
   };
 
   // ---- controls ----

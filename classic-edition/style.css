@@ -105,3 +105,9 @@ dl{margin:0;display:grid;gap:4px}dl div{display:flex;justify-content:space-betwe
 .chip{--p:1;position:relative;width:52px;height:52px;border-radius:50%;border:3px solid var(--ink);background:conic-gradient(var(--c) calc(var(--p)*360deg),#fff8e6 0);display:grid;place-items:center;animation:pop .25s}
 .chip img{width:34px;height:34px}.chip b{position:absolute;right:-8px;bottom:-5px;min-width:26px;text-align:center;background:var(--cream);border:2px solid var(--ink);border-radius:9px;font-size:14px;line-height:1.2;font-variant-numeric:tabular-nums}
 .chip.end{animation:blink .5s infinite alternate}@keyframes blink{to{opacity:.45}}
+
+/* best score by level */
+.scores{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.scores li{background:var(--lav);border:3px solid transparent;border-radius:16px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;text-align:center;font-size:13px;line-height:1.15}.scores li.now{border-color:var(--ink);background:var(--sun)}
+.scores img{height:44px}.scores b{display:block;font-size:15px}.scores strong{font:800 22px/1.2 "Baloo 2",Nunito,sans-serif;font-variant-numeric:tabular-nums}
+@media(max-height:520px){.scores img{height:30px}}
