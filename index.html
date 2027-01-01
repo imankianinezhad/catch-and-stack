@@ -1,93 +1,65 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Catch & Stack</title>
-<meta name="claude:search" content="Catch & Stack, a cute cartoon kitchen game. The player moves a lavender creature with a tray to catch falling plates, glasses, cups, saucers and spoons, and balances them in a tall stack without mixing types. Has three lives, pack scoring, eight animal avatars, sound settings and saved best scores. Also known as a stacking, catching or balance arcade game.">
-<link rel="icon" type="image/png" href="img/app-icon.png">
+<title>Catch & Stack: two games</title>
+<meta name="claude:search" content="Catch & Stack, a cute cartoon kitchen stacking game with two separate editions. The player picks Classic Edition, where each stack is finished at a goal line, or Endless Edition, which has no height limit and adds power-ups, multipliers and levels. Each edition keeps its own best score and progress.">
+<link rel="icon" type="image/png" href="shared-assets/img/app-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="style.css"></head>
-<body>
-<div id="app" data-screen="loading">
-  <canvas id="stage" aria-label="Game area. Drag left and right, or use the arrow keys."></canvas>
-
-  <div id="hud" hidden>
-    <div class="row">
-      <img id="hudAvatar" class="av" alt="">
-      <div class="score"><small id="hudName"></small><b id="hudScore">0</b></div>
-      <div id="hearts" role="img" aria-label="3 lives"></div>
-      <button class="ib" id="btnMute" aria-label="Sound on or off"><img src="img/i-sound.webp" alt=""></button>
-      <button class="ib" id="btnPause" aria-label="Pause"><img src="img/i-pause.webp" alt=""></button>
-    </div>
-    <div class="pack"><img id="packIcon" alt="" hidden><span id="packName">Catch anything to start a pack</span><div class="bar" id="barWrap" hidden><i id="bar"></i></div><b id="packPct" hidden></b></div>
+<style>
+:root{color-scheme:light;--ink:#43203f;--cream:#fff8e6;--orange:#ff8a2b}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}html,body{height:100%;margin:0}
+body{color:var(--ink);font:700 16px/1.35 Nunito,system-ui,sans-serif;background:#fbe9b4 url(shared-assets/img/kitchen-phone.webp) center bottom/cover fixed;-webkit-tap-highlight-color:transparent}
+@media(min-aspect-ratio:4/5){body{background-image:url(shared-assets/img/kitchen-desktop.webp)}}
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+h1{margin:0;line-height:0}h1 img{width:min(56vw,270px,32vh);height:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:18px;width:100%;max-width:820px}
+article{display:grid;grid-template-columns:96px 1fr;border:4px solid var(--ink);border-radius:26px;background:var(--cream);box-shadow:0 7px 0 var(--ink);overflow:hidden}
+.art{position:relative;border-right:4px solid var(--ink);overflow:hidden;background:#ffdf7a}.endless .art{background:linear-gradient(#5b3a92,#ff9fb0 45%,#aee3ff)}
+.art img{position:absolute;left:50%;transform:translateX(-50%)}.goal{position:absolute;left:8px;right:8px;top:26%;border-top:4px dotted #c2306a;color:#a8245a;font-size:13px;font-weight:800;text-align:center;transform:translateY(-22px);padding-bottom:2px;border-top:0;border-bottom:4px dotted #c2306a}
+.txt{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px}
+h2{font:800 25px/1 "Baloo 2",Nunito,sans-serif;margin:0}p{margin:0;font-size:15px}
+dl{margin:0;display:flex;gap:6px}dl div{flex:1;background:#e9defc;border-radius:11px;padding:4px 8px;line-height:1.15}dt{font-size:13px}dd{margin:0;font:800 19px/1.1 "Baloo 2",Nunito,sans-serif;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:8px;margin-top:auto}
+a{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px;padding:2px 12px;border:3px solid var(--ink);border-radius:17px;box-shadow:0 4px 0 var(--ink);color:var(--ink);text-decoration:none;font:800 15px/1.1 "Baloo 2",Nunito,sans-serif;background:#e9defc;text-align:center}
+a:active{transform:translateY(4px);box-shadow:none}a.play{flex:1;background:var(--orange);font-size:22px}a img{height:24px}:focus-visible{outline:4px solid #8f6be0;outline-offset:2px}
+#frame{position:fixed;inset:0;width:100%;height:100%;border:0;background:#fbe9b4;z-index:2}
+</style></head><body>
+<main id="home">
+  <h1><img src="shared-assets/img/logo.webp" alt="Catch & Stack"></h1>
+  <div class="cards">
+    <article class="classic"><div class="art" id="artC" aria-hidden="true"><span class="goal">Goal</span></div><div class="txt">
+      <h2>Classic Edition</h2><p>Build perfect stacks and complete each pack!</p>
+      <dl><div><dt>Best score</dt><dd id="cBest">0</dd></div><div><dt>Packs</dt><dd id="cPacks">0</dd></div><div><dt>Games</dt><dd id="cGames">0</dd></div></dl>
+      <div class="btns"><a class="play" id="playClassic" href="classic-edition/index.html#play"><img src="shared-assets/img/i-play.webp" alt="">Play</a><a id="openClassic" href="classic-edition/index.html">Stats &amp;<br>settings</a></div></div></article>
+    <article class="endless"><div class="art" id="artE" aria-hidden="true"></div><div class="txt">
+      <h2>Endless Edition</h2><p>Keep stacking, use power-ups, and beat your highest score!</p>
+      <dl><div><dt>Best score</dt><dd id="eBest">0</dd></div><div><dt>Tallest</dt><dd id="eTall">0 m</dd></div><div><dt>Level</dt><dd id="eLevel">1</dd></div></dl>
+      <div class="btns"><a class="play" id="playEndless" href="endless-edition/index.html#play"><img src="shared-assets/img/i-play.webp" alt="">Play</a><a id="openEndless" href="endless-edition/index.html">Stats &amp;<br>settings</a></div></div></article>
   </div>
-  <div id="note" role="status" aria-live="polite"></div>
-  <div id="danger" hidden></div>
-
-  <section class="screen" id="loading"><img class="logo" src="img/logo.webp" alt="Catch & Stack"><p id="loadText">Setting the table…</p></section>
-
-  <section class="screen" id="menu" hidden>
-    <button class="who" data-open="profile"><img id="menuAvatar" class="av" alt=""><span><b id="menuName"></b><small>Edit player</small></span><img class="pen" src="img/i-pencil.webp" alt=""></button>
-    <img class="logo" src="img/logo.webp" alt="Catch & Stack">
-    <img class="mascot" src="img/hero-idle.webp" alt="">
-    <div class="mid"><p class="best"><img src="img/i-trophy.webp" alt="">Best score <b id="menuBest">0</b></p>
-    <button class="big" id="btnPlay"><img src="img/i-play.webp" alt="">Play</button></div>
-    <div class="tools">
-      <button data-open="help"><img src="img/i-help.webp" alt="">How to play</button>
-      <button data-open="themes"><img src="img/i-palette.webp" alt="">Theme</button>
-      <button data-open="sound"><img src="img/i-gear.webp" alt="">Sound</button>
-      <button data-open="stats"><img src="img/i-trophy.webp" alt="">My stats</button>
-    </div>
-  </section>
-
-  <section class="screen shade" id="profile" hidden><div class="panel">
-    <h2 id="profileTitle">Who's playing?</h2>
-    <label for="nick">Nickname</label><input id="nick" maxlength="14" autocomplete="off" placeholder="Your nickname">
-    <p class="lbl">Pick an avatar</p><div id="avatars" role="radiogroup" aria-label="Avatar"></div>
-    <button class="big" id="btnSaveProfile">Let's go!</button></div></section>
-
-  <section class="screen shade" id="help" hidden><div class="panel">
-    <h2>How to play</h2>
-    <ol class="steps">
-      <li><img src="img/tray.webp" alt=""><span><b>Move</b> Drag anywhere on the screen, or use the arrow keys or A and D.</span></li>
-      <li><img src="img/plate.webp" alt=""><span><b>Start a pack</b> Your first catch picks the type. A plate starts a Plate Pack.</span></li>
-      <li><img src="img/cup.webp" alt=""><span><b>Match</b> Catch only that type. A wrong item breaks the pack and costs a heart.</span></li>
-      <li><img src="img/fx-drops.webp" alt=""><span><b>Balance</b> Tall stacks wobble. If yours does, slow down until it is steady.</span></li>
-      <li><img src="img/bonus-star.webp" alt=""><span><b>Finish</b> Reach the Goal line to score. Star cookies add a bonus.</span></li>
-    </ol>
-    <button class="big" id="btnHelpOk">Got it!</button></div></section>
-
-  <section class="screen shade" id="themes" hidden><div class="panel">
-    <h2>Theme</h2><div id="themeList"></div><button class="big" data-back>Done</button></div></section>
-
-  <section class="screen shade" id="sound" hidden><div class="panel">
-    <h2>Sound</h2>
-    <label class="sw"><img src="img/i-sound.webp" alt=""><span>Sound effects</span><input type="checkbox" role="switch" id="sfxOn"></label>
-    <label class="sw"><img src="img/i-music.webp" alt=""><span>Background music</span><input type="checkbox" role="switch" id="musicOn"></label>
-    <label for="volMaster">Master volume</label><input type="range" id="volMaster" min="0" max="100">
-    <label for="volSfx">Sound effects volume</label><input type="range" id="volSfx" min="0" max="100">
-    <label for="volMusic">Music volume</label><input type="range" id="volMusic" min="0" max="100">
-    <button class="big" data-back>Done</button></div></section>
-
-  <section class="screen shade" id="stats" hidden><div class="panel">
-    <h2>My stats</h2><dl id="statList"></dl><h3>Achievements</h3><ul id="awards"></ul><button class="big" data-back>Done</button></div></section>
-
-  <section class="screen shade" id="pause" hidden><div class="panel small">
-    <h2>Paused</h2>
-    <button class="big" id="btnResume"><img src="img/i-play.webp" alt="">Resume</button>
-    <button class="alt" data-open="sound"><img src="img/i-gear.webp" alt="">Sound</button>
-    <button class="alt" id="btnRestart"><img src="img/i-restart.webp" alt="">Start over</button>
-    <button class="alt" id="btnQuit"><img src="img/i-home.webp" alt="">Main menu</button></div></section>
-
-  <div id="success" hidden><div class="card"><h2>Pack complete!</h2><p id="sumLine"></p><ul id="sumBonus"></ul><p class="total">+<b id="sumTotal">0</b></p></div></div>
-
-  <section class="screen shade" id="over" hidden><div class="panel">
-    <h2>Game over!</h2>
-    <div class="who2"><img id="overAvatar" class="av" alt=""><span id="overName"></span><img class="sad" src="img/hero-sad.webp" alt=""></div>
-    <p class="final"><small>Final score</small><b id="overScore">0</b><em id="newBest" hidden>New best!</em></p>
-    <dl id="overStats"></dl>
-    <button class="big" id="btnAgain"><img src="img/i-restart.webp" alt="">Play again</button>
-    <button class="alt" id="btnMenu"><img src="img/i-home.webp" alt="">Main menu</button></div></section>
-  <div id="toast" hidden role="status"><img src="img/i-trophy.webp" alt=""><span></span></div>
-</div>
-<script src="js/config.js"></script><script src="js/sim.js"></script><script src="js/audio.js"></script><script src="js/render.js"></script><script src="js/main.js"></script>
+</main>
+<script>
+// The menu only reads the two games' saves. It never writes them.
+{
+  const $ = id => document.getElementById(id), read = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch { return null; } }, num = n => (+n || 0).toLocaleString('en-US');
+  const fill = () => {
+    const c = read('catch_stack_classic_stats') || read('catch-and-stack-v1') || {}, e = read('catch_stack_endless_stats') || {}, p = read('catch_stack_endless_progress') || {};
+    $('cBest').textContent = num(c.best); $('cPacks').textContent = num(c.packs); $('cGames').textContent = num(c.games);
+    $('eBest').textContent = num(e.best); $('eTall').textContent = (+e.bestHeight || 0).toFixed(1) + ' m'; $('eLevel').textContent = num(p.level || 1);
+  };
+  const pic = (n, w, b, x) => `<img src="shared-assets/img/${n}.webp" alt="" style="width:${w}px;bottom:${b}px;margin-left:${x || 0}px">`;
+  $('artC').innerHTML += pic('hero-stand', 74, 4) + Array.from({ length: 7 }, (_, i) => pic('plate', 56, 84 + i * 8, i % 2 ? 2 : -1)).join('');
+  $('artE').innerHTML = Array.from({ length: 9 }, (_, i) => pic('cup', 40, 84 + i * 21, Math.round(Math.sin(i * 0.8) * 5))).join('') + pic('hero-wobble', 74, 4) + '<img src="endless-edition/assets/glue.svg" alt="" style="width:27px;left:18%;top:14px"><img src="endless-edition/assets/speed.svg" alt="" style="width:27px;left:82%;top:52px">';
+  fill();
+  // Each game opens full screen over this menu. If that is not possible, the links simply open the game's own page.
+  let frame = null, from = null;
+  const close = () => { if (!frame) return; frame.remove(); frame = null; $('home').hidden = false; fill(); if (from) from.focus({ preventScroll: true }); };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); from = a;
+    frame = document.createElement('iframe'); frame.id = 'frame'; frame.title = a.closest('article').querySelector('h2').textContent; frame.allow = 'autoplay; fullscreen'; frame.src = a.getAttribute('href');
+    frame.onload = () => { try { frame.contentWindow.focus(); } catch {} }; document.body.append(frame); $('home').hidden = true;
+  });
+  addEventListener('message', e => { if (frame && e.source === frame.contentWindow && e.data && e.data.catchStack === 'home') close(); });
+  addEventListener('pageshow', fill);
+}
+</script>
 </body></html>

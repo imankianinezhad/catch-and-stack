@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Catch & Stack – Endless Edition</title>
+<meta name="claude:search" content="Catch & Stack Endless Edition, a cute cartoon stacking game with no height limit. The player moves a lavender creature with a tray, catches plates, glasses, cups and cutlery, and builds one mixed tower up through the clouds. Has power-ups, Super Items, a Compactor, score multipliers, player levels and saved records.">
+<link rel="icon" type="image/png" href="../shared-assets/img/app-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="app" data-screen="loading">
+  <div id="backdrop" aria-hidden="true"><canvas id="sky"></canvas><div id="room"></div></div>
+  <canvas id="stage" aria-label="Game area. Drag left and right, or use the arrow keys."></canvas>
+
+  <div id="hud" hidden>
+    <div class="row">
+      <img id="hudAvatar" class="av" alt="">
+      <div class="score"><small>Best <span id="hudBest">0</span></small><b id="hudScore">0</b></div>
+      <div id="hearts" role="img" aria-label="3 lives"></div>
+      <button class="ib" id="btnMute" aria-label="Sound on or off"><img src="../shared-assets/img/i-sound.webp" alt=""></button>
+      <button class="ib" id="btnPause" aria-label="Pause"><img src="../shared-assets/img/i-pause.webp" alt=""></button>
+    </div>
+    <div class="pack"><img id="packIcon" alt="" hidden><span id="packName">Catch anything to start</span><b id="packH" hidden></b><span class="lv"><span id="hudLevel">Lv 1</span><span class="bar" role="progressbar" aria-label="Progress to next level" id="lvWrap"><i id="lvBar"></i></span></span><b id="mult" data-m="1">×1<i id="multBar"></i></b></div>
+    <div id="powers" aria-label="Power-ups"><div class="chip" id="superChip" role="img" style="--c:#ffc93f"><img src="../shared-assets/img/fx-star.webp" alt=""><b>12</b></div></div>
+  </div>
+  <div id="note" role="status" aria-live="polite"></div>
+  <div id="danger" hidden></div>
+
+  <section class="screen" id="loading"><img class="logo" src="../shared-assets/img/logo.webp" alt="Catch & Stack"><p id="loadText">Setting the table…</p></section>
+
+  <section class="screen" id="menu" hidden>
+    <button class="who" data-open="profile"><img id="menuAvatar" class="av" alt=""><span><b id="menuName"></b><small>Edit player</small></span><img class="pen" src="../shared-assets/img/i-pencil.webp" alt=""></button>
+    <button class="modes" id="btnModes"><img src="../shared-assets/img/i-home.webp" alt="">Games</button>
+    <div class="brand"><img class="logo" src="../shared-assets/img/logo.webp" alt="Catch & Stack"><b class="ribbon">Endless Edition</b></div>
+    <img class="mascot" src="../shared-assets/img/hero-idle.webp" alt="">
+    <div class="mid"><p class="best"><img src="../shared-assets/img/i-trophy.webp" alt="">Best score <b id="menuBest">0</b></p>
+    <p class="lvl">Level <b id="menuLevel">1</b><span class="bar"><i id="menuBar"></i></span><span id="menuH"></span></p>
+    <button class="big" id="btnPlay"><img src="../shared-assets/img/i-play.webp" alt="">Play</button></div>
+    <div class="tools">
+      <button data-open="help"><img src="../shared-assets/img/i-help.webp" alt="">How to play</button>
+      <button data-open="powerList"><img src="assets/glue.svg" alt="">Power-ups</button>
+      <button data-open="sound"><img src="../shared-assets/img/i-gear.webp" alt="">Settings</button>
+      <button data-open="stats"><img src="../shared-assets/img/i-trophy.webp" alt="">My stats</button>
+    </div>
+  </section>
+
+  <section class="screen shade" id="profile" hidden><div class="panel">
+    <h2 id="profileTitle">Who's playing?</h2>
+    <label for="nick">Nickname</label><input id="nick" maxlength="14" autocomplete="off" placeholder="Your nickname">
+    <p class="lbl">Pick an avatar</p><div id="avatars" role="radiogroup" aria-label="Avatar"></div>
+    <button class="big" id="btnSaveProfile">Let's go!</button></div></section>
+
+  <section class="screen shade" id="help" hidden><div class="panel">
+    <h2>How to play</h2>
+    <ol class="steps">
+      <li><img src="../shared-assets/img/tray.webp" alt=""><span><b>Move</b> Drag anywhere on the screen, or use the arrow keys or A and D.</span></li>
+      <li><img src="../shared-assets/img/plate.webp" alt=""><span><b>Mix</b> Stack anything together. Wide, flat shapes hold best. Narrow glasses, spoons and knives make the stack shakier.</span></li>
+      <li><img src="../shared-assets/img/fx-drops.webp" alt=""><span><b>Balance</b> There is no height limit, but tall stacks swing more. If yours wobbles, slow down. A fall costs a heart, never your points.</span></li>
+      <li><img src="assets/glue.svg" alt=""><span><b>Grab helpers</b> Power-ups are always safe to catch. The gold star counts down to your next Super Item.</span></li>
+      <li><img src="../shared-assets/img/bonus-star.webp" alt=""><span><b>Multiply</b> Keep catching without a wobble for ×2, ×3 and ×5 points.</span></li>
+    </ol>
+    <button class="big" id="btnHelpOk">Got it!</button></div></section>
+
+  <section class="screen shade" id="powerList" hidden><div class="panel">
+    <h2>Power-ups</h2><ul id="powerRows" class="steps"></ul><button class="big" data-back>Done</button></div></section>
+
+  <section class="screen shade" id="sound" hidden><div class="panel">
+    <h2>Settings</h2>
+    <label class="sw"><img src="../shared-assets/img/i-sound.webp" alt=""><span>Sound effects</span><input type="checkbox" role="switch" id="sfxOn"></label>
+    <label class="sw"><img src="../shared-assets/img/i-music.webp" alt=""><span>Background music</span><input type="checkbox" role="switch" id="musicOn"></label>
+    <label for="volMaster">Master volume</label><input type="range" id="volMaster" min="0" max="100">
+    <label for="volSfx">Sound effects volume</label><input type="range" id="volSfx" min="0" max="100">
+    <label for="volMusic">Music volume</label><input type="range" id="volMusic" min="0" max="100">
+    <label class="sw"><img src="../shared-assets/img/fx-burst.webp" alt=""><span>Screen shake</span><input type="checkbox" role="switch" id="shakeOn"></label>
+    <button class="big" data-back>Done</button></div></section>
+
+  <section class="screen shade" id="stats" hidden><div class="panel">
+    <h2>My stats</h2><dl id="statList"></dl><h3>Milestones</h3><ul id="awards"></ul><button class="big" data-back>Done</button></div></section>
+
+  <section class="screen shade" id="pause" hidden><div class="panel small">
+    <h2>Paused</h2>
+    <button class="big" id="btnResume"><img src="../shared-assets/img/i-play.webp" alt="">Resume</button>
+    <button class="alt" data-open="sound"><img src="../shared-assets/img/i-gear.webp" alt="">Settings</button>
+    <button class="alt" id="btnRestart"><img src="../shared-assets/img/i-restart.webp" alt="">Start over</button>
+    <button class="alt" id="btnQuit"><img src="../shared-assets/img/i-home.webp" alt="">Main menu</button></div></section>
+
+  <section class="screen shade" id="over" hidden><div class="panel">
+    <h2>Game over!</h2>
+    <div class="who2"><img id="overAvatar" class="av" alt=""><span id="overName"></span><img class="sad" src="../shared-assets/img/hero-sad.webp" alt=""></div>
+    <p class="final"><small>Final score</small><b id="overScore">0</b><em id="newBest" hidden>New best!</em></p>
+    <dl id="overStats"></dl>
+    <div id="overDone"></div>
+    <button class="big" id="btnAgain"><img src="../shared-assets/img/i-restart.webp" alt="">Play again</button>
+    <button class="alt" id="btnMenu"><img src="../shared-assets/img/i-home.webp" alt="">Main menu</button></div></section>
+  <div id="toast" hidden role="status"><img src="../shared-assets/img/i-trophy.webp" alt=""><span></span></div>
+</div>
+<script src="js/config.js"></script><script src="js/storage.js"></script><script src="js/physics.js"></script><script src="js/scoring.js"></script><script src="js/powerups.js"></script><script src="js/sim.js"></script><script src="js/audio.js"></script><script src="js/debris.js"></script><script src="js/render.js"></script><script src="js/main.js"></script>
+</body></html>

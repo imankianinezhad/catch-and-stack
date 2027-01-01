@@ -1,0 +1,189 @@
+// The rules of the game, with no drawing and no sound. It reports what happened through this.events.
+(function () {
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const curve = (pts, x) => {
+    for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+      return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+    }
+    return pts[pts.length - 1][1];
+  };
+
+  class Sim {
+    constructor(theme, cfg, rng) {
+      this.theme = theme; this.cfg = cfg; this.rng = rng || Math.random;
+      this.resize(390, 800, 90, 764);
+      this.reset();
+    }
+    // W, H: game area. hudY: bottom of the top bar. floorY: where the feet stand.
+    resize(W, H, hudY, floorY) {
+      const k = this.W ? W / this.W : 1;
+      this.W = W; this.H = H; this.hudY = hudY; this.floorY = floorY;
+      this.baseY = floorY - this.cfg.hero.feetToTray;
+      this.playH = floorY - hudY;
+      this.targetH = Math.min(this.playH * this.cfg.targetShare, this.baseY - hudY - 40);
+      if (this.hero) { this.hero.x *= k; this.hero.tx = this.hero.x; for (const f of this.falling) f.x *= k; }
+    }
+    reset() {
+      this.state = 'play'; this.t = 0; this.stateT = 0;
+      this.score = 0; this.lives = this.cfg.lives; this.packs = 0;
+      this.hero = { x: this.W / 2, tx: this.W / 2, v: 0, a: 0, dir: 0 };
+      this.falling = []; this.events = []; this.spawnT = 0.5; this.misses = 0; this.lastSpawn = null; this.id = 0;
+      this.result = null; this.clearPack();
+    }
+    clearPack() {
+      this.type = null; this.stack = []; this.tilt = 0; this.tiltV = 0; this.danger = 0;
+      this.warning = false; this.everWarned = false; this.perfects = 0; this.stars = 0;
+    }
+    emit(t, d) { this.events.push(Object.assign({ t }, d)); }
+    get level() { return Math.min(this.cfg.spawn.maxLevel, this.packs + this.t / 120); }
+    get def() { return this.type && this.theme.objects[this.type]; }
+    get stackH() { return this.type ? this.stack.length * this.def.step : 0; }
+    get needed() { return this.type ? this.neededFor(this.type) : 0; }
+    neededFor(type) { return Math.max(2, Math.round(this.targetH / this.theme.objects[type].step)); }
+    get share() { return this.stackH / this.playH; }
+    get progress() { return this.type ? clamp(this.stack.length / this.needed, 0, 1) : 0; }
+    get sway() { return Math.hypot(this.tilt, this.tiltV / this.cfg.balance.omega); }
+    // sideways shift of the stack at height h above the tray
+    lean(h) { const f = clamp(h / this.targetH, 0, 1.1); return this.tilt * h * 0.55 * Math.sqrt(f); }
+    itemX(i) { return this.hero.x + this.stack[i].off + this.lean((i + 0.5) * this.def.step); }
+    get topX() { return this.stack.length ? this.itemX(this.stack.length - 1) : this.hero.x; }
+    get topY() { return this.baseY - this.stackH; }
+
+    dragTo(x) { this.hero.tx = clamp(x, 40, this.W - 40); this.hero.dir = 0; }
+    dragBy(dx) { this.dragTo(this.hero.tx + dx); }
+    keys(dir) { if (this.hero.dir && !dir) this.hero.tx = null; this.hero.dir = dir; }
+
+    step(dt) {
+      this.stateT += dt;
+      if (this.state === 'over') return;
+      this.moveHero(dt);
+      if (this.state === 'play') { this.t += dt; this.balance(dt); if (this.state === 'play') { this.spawn(dt); this.fall(dt); } }
+      else if (this.state === 'fail' && this.stateT >= this.cfg.time.fail) {
+        if (this.lives <= 0) { this.setState('over'); this.emit('over'); } else { this.setState('play'); this.spawnT = 0.35; this.emit('ready'); }
+      } else if (this.state === 'complete' && this.stateT >= this.cfg.time.complete) {
+        this.clearPack(); this.setState('play'); this.spawnT = 0.35; this.emit('ready');
+      }
+    }
+    setState(s) { this.state = s; this.stateT = 0; }
+
+    moveHero(dt) {
+      const h = this.hero, c = this.cfg.hero, v0 = h.v;
+      let want, acc;
+      if (h.dir) { want = h.dir * c.keySpeed; acc = c.keyAccel; }
+      else if (h.tx == null) { want = 0; acc = c.keyAccel; if (Math.abs(h.v) < 5) h.tx = h.x; }
+      else { want = clamp((h.tx - h.x) * c.dragGain, -c.maxSpeed, c.maxSpeed); acc = c.dragAccel; }
+      h.v += clamp(want - h.v, -acc * dt, acc * dt);
+      h.x += h.v * dt;
+      const lo = 40, hi = this.W - 40;
+      if (h.x < lo) { h.x = lo; h.v = Math.max(0, h.v); } if (h.x > hi) { h.x = hi; h.v = Math.min(0, h.v); }
+      h.a = (h.v - v0) / dt;
+    }
+
+    balance(dt) {
+      if (!this.type) return;
+      const b = this.cfg.balance, w = b.omega;
+      const g = curve(b.sensitivity, this.share) * (1 + b.perLevel * this.level);
+      let cog = 0; for (const s of this.stack) cog += s.off; cog /= this.stack.length || 1;
+      const rest = cog / 60 * 0.06 * g;                       // a crooked stack leans a little to its heavy side
+      this.tiltV += (-w * w * (this.tilt - rest) - 2 * b.damping * w * this.tiltV) * dt - g * b.push * this.hero.a * dt * w;
+      this.tilt = clamp(this.tilt + this.tiltV * dt, -0.42, 0.42);
+      const s = this.sway;
+      if (s > b.warnAt && this.share >= b.safeBelow) {
+        if (!this.warning) { this.warning = true; this.everWarned = true; this.emit('wobble'); }
+        this.danger += dt / b.recoverTime * clamp(0.55 + (s - b.warnAt) / 0.25, 0.55, 1);
+        if (this.danger >= 1) this.failPack('balance');
+      } else {
+        this.danger = Math.max(0, this.danger - dt * 0.9);
+        if (this.warning && this.danger < 0.05) { this.warning = false; this.emit('steady'); }
+      }
+    }
+
+    pick() {
+      const o = this.theme.objects, r = this.rng, s = this.cfg.spawn;
+      if (this.type && (this.misses >= s.maxMissesInRow || r() < s.matchShare)) { this.misses = 0; return this.type; }
+      const names = Object.keys(o).filter(n => n !== this.type);
+      let x = r() * names.reduce((a, n) => a + o[n].weight, 0);
+      if (this.type) this.misses++;
+      for (const n of names) if ((x -= o[n].weight) <= 0) return n;
+      return names[0];
+    }
+    add(type, x) {
+      const d = type === 'star' ? this.theme.special.star : this.theme.objects[type];
+      const f = { id: ++this.id, type, x, y: -30, w: d.w, h: d.h, vy: this.speed, passed: false, spin: this.rng() * 6 };
+      this.falling.push(f); this.lastSpawn = f; return f;
+    }
+    get speed() { const s = this.cfg.spawn; return (s.speed + s.speedPerLevel * this.level) * this.H / 800; }
+    spawn(dt) {
+      this.spawnT -= dt; if (this.spawnT > 0) return;
+      const s = this.cfg.spawn, r = this.rng, L = this.level, lo = 58, hi = this.W - 58;
+      this.spawnT += Math.max(s.minInterval, s.interval - 0.025 * L);
+      if (r() < this.theme.special.star.chance && this.type && this.lastSpawn && this.lastSpawn.type !== 'star') { this.add('star', lo + r() * (hi - lo)); return; }
+      const type = this.pick(), last = this.lastSpawn;
+      let x = lo + r() * (hi - lo);
+      // a different object never falls in the same lane as the one just before it
+      if (last && last.type !== type && Math.abs(x - last.x) < 110) x = last.x + 110 <= hi && (last.x - 110 < lo || r() < 0.5) ? Math.min(hi, last.x + 110 + r() * 40) : Math.max(lo, last.x - 110 - r() * 40);
+      this.add(type, x);
+      if (this.type && L >= s.pairFromLevel && r() < s.pairChance && hi - lo > 170) {
+        const others = Object.keys(this.theme.objects).filter(n => n !== type);
+        const other = type === this.type ? others[Math.floor(r() * others.length)] : this.type;
+        this.add(other, x - 160 >= lo ? x - 160 : Math.min(hi, x + 160));
+      }
+    }
+
+    fall(dt) {
+      for (const f of this.falling) {
+        const b0 = f.y + f.h / 2; f.y += f.vy * dt; const b1 = f.y + f.h / 2;
+        if (f.passed || f.gone) continue;
+        const top = this.topY;
+        if (b1 >= top) {
+          const dx = f.x - this.topX, own = f.type === this.type || !this.type || f.type === 'star';
+          const base = this.type ? this.def.w / 2 : this.cfg.hero.trayW / 2;
+          const reach = own ? Math.max(48, (base + f.w / 2) * 0.72) : Math.max(28, (base + f.w / 2) * 0.5);
+          if (b0 <= top + 12 && Math.abs(dx) <= reach) { f.gone = true; this.caught(f, dx); if (this.state !== 'play') return; }
+          else if (b0 > top + 12) f.passed = true;
+        }
+      }
+      for (const f of this.falling) if (!f.gone && f.y > this.floorY - f.h / 2) { f.gone = true; this.emit('miss', { x: f.x, y: this.floorY, type: f.type }); }
+      this.falling = this.falling.filter(f => !f.gone);
+    }
+
+    caught(f, dx) {
+      if (f.type === 'star') { this.stars++; this.emit('star', { x: f.x, y: f.y }); return; }
+      if (this.type && f.type !== this.type) { this.emit('wrong', { x: f.x, y: f.y, type: f.type }); this.failPack('wrong', f); return; }
+      const first = !this.type;
+      if (first) { this.type = f.type; this.misses = 0; }
+      const d = this.def, prev = this.stack.length ? this.stack[this.stack.length - 1].off : 0;
+      const perfect = Math.abs(dx) < d.w * 0.14 + 8;
+      const off = clamp(prev * 0.7 + clamp(dx * 0.22, -9, 9), -d.w * 0.16, d.w * 0.16);
+      this.stack.push({ off, from: { dx: f.x - this.hero.x, y: f.y }, at: this.t });
+      if (perfect) this.perfects++;
+      this.emit(first ? 'first' : 'catch', { x: f.x, y: this.topY, type: f.type, perfect, n: this.stack.length });
+      if (this.stack.length >= this.needed) this.completePack();
+    }
+
+    failPack(reason, wrong) {
+      this.lives--;
+      const items = this.stack.map((s, i) => ({ x: this.itemX(i), y: this.baseY - (i + 0.5) * this.def.step, i }));
+      this.emit('fail', { reason, type: this.type, items, lives: this.lives, dir: Math.sign(this.tilt) || 1, wrong: wrong && wrong.type });
+      const drop = this.falling.filter(f => !f.gone); this.falling = []; this.emit('clear', { items: drop });
+      this.clearPack(); this.setState('fail');
+    }
+    completePack() {
+      const b = this.cfg.bonus, n = this.stack.length, value = this.def.points, base = n * value, r5 = v => Math.round(v / 5) * 5;
+      const bonuses = [];
+      this.packs++;
+      if (!this.everWarned) bonuses.push(['Steady stack', r5(base * b.steady)]);
+      if (this.perfects / n >= b.smoothShare) bonuses.push(['Smooth catching', r5(base * b.smooth)]);
+      if (this.stars) bonuses.push([this.stars > 1 ? this.stars + ' star cookies' : 'Star cookie', this.stars * this.theme.special.star.bonus]);
+      if (this.packs % b.milestoneEvery === 0) bonuses.push([this.packs + ' packs milestone', b.milestone]);
+      const total = base + bonuses.reduce((a, x) => a + x[1], 0);
+      this.score += total;
+      this.result = { type: this.type, n, value, base, bonuses, total, steady: !this.everWarned, stars: this.stars };
+      const drop = this.falling.filter(f => !f.gone); this.falling = []; this.emit('clear', { items: drop });
+      this.warning = false; this.danger = 0; this.tilt = this.tiltV = 0;
+      this.setState('complete'); this.emit('complete', this.result);
+    }
+  }
+  CS.Sim = Sim; CS.clamp = clamp;
+})();
