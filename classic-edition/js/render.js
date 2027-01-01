@@ -5,7 +5,7 @@
   const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   class View {
-    constructor(canvas, images) { this.c = canvas; this.g = canvas.getContext('2d'); this.img = images; this.parts = []; this.texts = []; this.shake = 0; this.face = 1; this.time = 0; this.blink = 0; this.lift = null; this.runT = 0; this.mood = 0; }
+    constructor(canvas, images) { this.c = canvas; this.g = canvas.getContext('2d'); this.img = images; this.parts = []; this.texts = []; this.shake = 0; this.face = 1; this.time = 0; this.blink = 0; this.lift = null; this.runT = 0; this.mood = 0; this.air = []; }
     resize(sim, hudPx) {
       const r = this.c.getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1);
       const w = Math.max(1, r.width), h = Math.max(1, r.height);
@@ -25,7 +25,7 @@
     confetti(x, y, n) { const c = ['#ff86b8', '#ffc93f', '#ff8a2b', '#8fd0f5', '#a56bd6', '#ff5470']; if (reduce()) n = 8; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 260 + Math.random() * 420; this.add({ color: c[i % 6], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 620, r: Math.random() * 6, vr: (Math.random() - 0.5) * 14, w: 6 + Math.random() * 6, h: 9 + Math.random() * 6, life: 1.8 + Math.random(), drag: 1.6 }); } }
     burstStack(items, type, dir, theme) {
       const d = theme.objects[type]; if (!d) return;
-      items.forEach((it, i) => this.add({ img: d.img, x: it.x, y: it.y, w: d.w, h: d.h, vx: dir * (40 + i * 11) + (Math.random() - 0.5) * 130, vy: -120 - Math.random() * 170, g: 1150, vr: (Math.random() - 0.5) * 9 + dir * 2, life: 4, breaks: d, every: items.length > 18 && i % 2 }));
+      items.forEach((it, i) => this.add({ img: d.img, x: it.x, y: it.y, r: it.r, w: d.w, h: d.h, vx: it.vx + dir * (20 + i * 7) + (Math.random() - 0.5) * 90, vy: -60 - Math.random() * 130, g: 1150, vr: it.vr + (Math.random() - 0.5) * 7 + dir * 1.5, life: 4, breaks: d, every: items.length > 18 && i % 2 }));
     }
     shatter(p, floor) {
       const d = p.breaks;
@@ -34,6 +34,22 @@
     }
     clearFx() { this.parts = []; this.texts = []; this.lift = null; this.shake = 0; }
 
+    // moving air: pale streaks and small leaves that follow the real wind speed
+    wind(sim, dt) {
+      const g = this.g, v = sim.wind.v, k = Math.min(1, Math.abs(v) / sim.cfg.wind.speeds[2]), still = reduce(); if (k < 0.08) { this.air = []; return; }
+      const W = sim.W, x0 = -this.ox, full = this.full, want = Math.round((still ? 4 : 7) + k * (still ? 4 : 13)), d = Math.sign(v);
+      while (this.air.length < want) this.air.push({ x: x0 + Math.random() * full, y: sim.hudY + 50 + Math.random() * (sim.floorY - sim.hudY - 120), s: 0.7 + Math.random() * 0.7, p: Math.random() * 7, leaf: this.air.length % 4 === 3 });
+      if (this.air.length > want) this.air.length = want;
+      g.lineCap = 'round';
+      for (const a of this.air) {
+        if (!still) a.x += v * 3.4 * a.s * dt; a.p += dt * (1 + 2 * k);
+        if (a.x > x0 + full + 60) a.x = x0 - 60; if (a.x < x0 - 60) a.x = x0 + full + 60;
+        const y = a.y + Math.sin(a.p) * 8, len = (26 + 60 * k) * a.s;
+        if (a.leaf) { g.save(); g.translate(a.x, y); g.rotate(a.p * 1.6 * d); g.globalAlpha = Math.min(1, k * 2); g.fillStyle = '#ff8a2b'; g.strokeStyle = '#43203f'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-8, 0); g.quadraticCurveTo(0, -7, 8, 0); g.quadraticCurveTo(0, 7, -8, 0); g.fill(); g.stroke(); g.restore(); }
+        else { g.globalAlpha = 0.35 + 0.4 * k; g.strokeStyle = '#fff'; g.lineWidth = 2 + 1.6 * k; g.beginPath(); g.moveTo(a.x - d * len, y); g.quadraticCurveTo(a.x - d * len * 0.4, y - 7, a.x, y); g.stroke(); g.globalAlpha = 1; }
+      }
+    }
+
     draw(sim, dt, menu) {
       const g = this.g, th = sim.theme; this.time += dt;
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.c.width, this.c.height);
@@ -41,6 +57,8 @@
       let sx = 0, sy = 0; if (this.shake > 0 && !reduce()) { sx = (Math.random() - 0.5) * this.shake * 14; sy = (Math.random() - 0.5) * this.shake * 14; } this.shake = Math.max(0, this.shake - dt * 2.4);
       g.setTransform(this.k, 0, 0, this.k, (this.ox + sx) * this.k, sy * this.k);
       const st = sim.state, H = sim.hero, playing = st === 'play';
+
+      if (playing) this.wind(sim, dt);
 
       // goal line
       if (sim.type && playing) {
@@ -75,14 +93,14 @@
         const c = sim.cfg.hero, bb = bob * 0.5;
         this.pic('tray', H.x, sim.baseY + c.trayH / 2 - 1.5 - bb, c.trayW, c.trayH);
         if (sim.type) {
-          const d = sim.def, n = sim.stack.length;
+          const d = sim.def, n = sim.stack.length, poses = sim.poses();
           for (let i = 0; i < n; i++) {
-            const it = sim.stack[i], h = (i + 0.5) * d.step; let x = sim.itemX(i), y = sim.baseY - h - bb;
+            const it = sim.stack[i], q0 = poses[i]; let x = H.x + q0.x, y = sim.baseY - q0.y - bb;
             const age = sim.t - it.at, q = Math.min(1, age / 0.1);
             if (q < 1) { x += (H.x + it.from.dx - x) * (1 - q) * 0.6; y -= (1 - q) * 6; }
             const top = n - i, wave = sim.t - sim.stack[n - 1].at, hop = top < 6 && wave < 0.22 ? Math.sin(wave / 0.22 * Math.PI) * -1.6 : 0;
             const jig = sim.warning ? Math.sin(this.time * 38 + i) * 0.012 : 0;
-            this.pic(d.img, x, y - hop, d.w, d.h, sim.tilt * 0.55 * Math.sqrt(h / sim.targetH) + jig);
+            this.pic(d.img, x, y - hop, d.w, d.h, q0.r + jig);
           }
           if (sim.warning) this.pic('fx-drops', sim.topX + 58 * (sim.topX > sim.W - 100 ? -1 : 1), sim.topY + 8 + Math.sin(this.time * 9) * 4, 44, 44);
         }

@@ -1,7 +1,7 @@
 const fs=require('fs'),vm=require('vm'),D=__dirname+'/../classic-edition/js/';
-for(const f of['config.js','sim.js'])vm.runInThisContext(fs.readFileSync(D+f,'utf8'),f);
+for(const f of['config.js','physics.js','sim.js'])vm.runInThisContext(fs.readFileSync(D+f,'utf8'),f);
 const rngf=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-const T=CS.THEMES.kitchen,mk=s=>new CS.Sim(T,CS.CFG,rngf(s||1));let bad=0;
+const T=CS.THEMES.kitchen,mk=(s,d=50)=>{const x=new CS.Sim(T,CS.CFG,rngf(s||1));x.reset(d);return x};let bad=0;
 const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)bad++};
 const drop=(s,type,dx=0)=>{const f=s.add(type,s.topX+dx);f.y=s.topY-f.h/2-1;s.spawnT=9;s.step(1/60)};
 const ev=s=>{const e=s.events;s.events=[];return e.map(x=>x.t)};
@@ -19,20 +19,31 @@ for(let i=0;i<230;i++){s.spawnT=9;s.step(1/60)}ok(s.state==='play'&&!s.stack.len
 for(let k=0;k<2;k++){drop(s,'plate');drop(s,'spoon');for(let i=0;i<120;i++){s.spawnT=9;s.step(1/60)}}ok(s.state==='over'&&s.lives===0,'three lost lives end the game');
 // star
 s=mk();drop(s,'plate');drop(s,'star');ok(s.type==='plate'&&s.stack.length===1&&s.stars===1&&s.lives===3&&s.score===0,'star never breaks a pack, pays later');
-// balance at heights
-const shake=(n,move,sec,lev=0)=>{const s=mk();s.packs=lev;drop(s,'plate');while(s.stack.length<n)drop(s,'plate');ev(s);let w=0,t=0;for(;t<sec&&s.state==='play';t+=1/60){s.spawnT=9;s.falling=[];move(s,t);s.step(1/60);w=Math.max(w,s.sway)}return{fell:s.state==='fail',t:+t.toFixed(2),w:+w.toFixed(3),warn:ev(s).includes('wobble')}};
-const M={gentle:(s,t)=>s.dragTo(195+90*Math.sin(t*2)),dodge:(s,t)=>s.dragTo(t%2<1?120:270),keysTap:(s,t)=>s.keys(t%1.6<.4?1:t%1.6<.8?0:t%1.6<1.2?-1:0),oneFlick:(s,t)=>s.dragTo(t<.05?40:350),keysFlip:(s,t)=>s.keys(t%.6<.3?1:-1),frantic:(s,t)=>s.dragTo(t%.5<.25?60:330)};
-for(const n of[3,10,14,20,24,28])console.log('  plates',n,Object.entries(M).map(([k,m])=>{const r=shake(n,m,6,k==='gentle'?10:0);return k+':'+(r.fell?'FELL@'+r.t:r.warn?'warn':'ok')+' '+r.w}).join(' | '));
-ok(!shake(3,M.frantic,20).fell&&!shake(10,M.frantic,20).fell,'short stacks never fall');
-ok(!shake(28,M.gentle,20,10).warn,'gentle movement never warns, even at top level');
-ok(shake(28,M.frantic,6).fell,'frantic shaking drops a tall stack');
-// a careful player
-let res=[];for(let seed=1;seed<=30;seed++){const s=mk(seed);let c={bal:0,wrong:0},first=0;while(s.state!=='over'&&s.t<240){
- let tg=null;const own=s.falling.filter(f=>!f.passed&&(f.type===s.type||!s.type||f.type==='star')).sort((a,b)=>b.y-a.y)[0];
- const danger=s.falling.filter(f=>!f.passed&&s.type&&f.type!==s.type&&f.type!=='star'&&s.topY-f.y<130&&s.topY-f.y>-15).sort((a,b)=>b.y-a.y)[0];
- let x=own?own.x:s.hero.x;if(danger&&(!own||own.y<danger.y||Math.abs(own.x-danger.x)<70)&&Math.abs(danger.x-x)<70)x=danger.x<s.W/2?danger.x+85:danger.x-85;
- const d=CS.clamp(x-s.hero.x,-1,1)*Math.min(5.5,Math.abs(x-s.hero.x)*.2);s.dragTo(s.hero.x+d*4);s.step(1/60);
- for(const e of s.events){if(e.t==='fail')c[e.reason==='wrong'?'wrong':'bal']++;if(e.t==='complete'&&!first)first=s.t}s.events=[]}
- res.push([s.packs,c.wrong,c.bal,Math.round(first),s.score])}
-const avg=i=>(res.reduce((a,r)=>a+r[i],0)/res.length).toFixed(1);console.log('bot 4min: packs',avg(0),'wrong',avg(1),'balance',avg(2),'first pack s',avg(3),'score',avg(4));
+// balance: a ready-made stack, a way of moving, a wind (0 none, 1 low, 2 high)
+const run=(d,type,share,move,wind=0,o={})=>{const s=mk(1,d),n=Math.max(1,Math.round(s.neededFor(type)*share));s.packs=o.packs||0;s.type=type;
+ for(let i=0;i<n;i++)s.stack.push({off:(o.crooked||0)*(i%2?1:-1),from:{dx:0,y:0},at:0});const r={max:0,sway:0,mean:0,k:0};
+ for(;s.t<(o.sec||8)&&s.state==='play';){s.spawnT=9;s.falling=[];s.wind.power=wind;s.wind.dir=o.dir||1;s.wind.left=9;move(s,s.t);s.step(1/120);if(s.state==='play'){const x=s.top.x;r.sway=Math.max(r.sway,Math.abs(x));r.mean+=x;r.k++}}
+ r.fell=s.state==='fail';r.mean/=r.k;return r};
+const still=()=>{},dodge=(s,t)=>s.dragTo(t%2<1?120:270),gentle=(s,t)=>s.dragTo(195+90*Math.sin(t*2)),frantic=(s,t)=>s.dragTo(t%1<.5?60:330),types=Object.keys(T.objects);
+// laws
+{const s=mk(1,50);s.type='cup';for(let i=0;i<9;i++)s.stack.push({off:0,from:{dx:0,y:0},at:0});s.spawnT=9;s.dragTo(330);let m=0;for(let i=0;i<14;i++){s.step(1/120);m=Math.min(m,s.top.x)}ok(m<0,'inertia: moving right throws the top to the left')}
+ok(run(100,'cup',.9,still,2).mean>1&&run(100,'cup',.9,still,2,{dir:-1}).mean<-1,'wind leans the stack downwind, both ways');
+{const a=run(100,'cup',.9,still,1,{sec:5}).sway,b=run(100,'cup',.9,still,2,{sec:5}).sway;ok(b>a*2,'high wind pushes much harder than low wind '+a.toFixed(1)+' < '+b.toFixed(1))}
+ok(types.every(t=>[0,50,100].every(d=>run(d,t,.95,still).sway<.01)),'a straight stack at rest stays at rest');
+{const at=(o,n)=>{const s=mk(1,100);s.type='plate';for(let i=0;i<n;i++)s.stack.push({off:i?o:0,from:{dx:0,y:0},at:0});for(let i=0;i<360&&s.state==='play';i++){s.spawnT=9;s.wind.left=9;s.step(1/120)}return s.state};ok(at(30,20)==='play'&&at(60,20)==='fail','centre of gravity: stands inside the base, falls outside it')}
+// difficulty
+const falls=(d,sh,m,w,o)=>types.filter(t=>run(d,t,sh,m,w,o).fell).length;
+ok([0,1,2].every(w=>falls(0,1,frantic,w,{packs:10,crooked:5,sec:12})===0),'Easy: no stack topples from moving, in any wind');
+ok(falls(50,.5,dodge,0)===0&&falls(50,.95,gentle,2)===0,'Medium: half stacks and calm moves are safe');
+ok(falls(50,.95,frantic,2)>=2,'Medium: tall stack + fast moves can topple ('+falls(50,.95,frantic,2)+' of 5 types)');
+ok(falls(50,1,frantic,0,{sec:12})>=1,'Medium: that can happen without wind too ('+falls(50,1,frantic,0,{sec:12})+' of 5 types)');
+ok(falls(100,.5,frantic,0,{sec:12})>=3,'Hard: a medium stack collapses from fast moves, no wind ('+falls(100,.5,frantic,0,{sec:12})+' of 5 types)');
+ok(falls(100,.8,still,2)===0&&falls(100,.95,gentle,0)===0,'Hard: fair when you move calmly');
+// saving a tipping stack
+const save=(d,m)=>{const s=mk(1,d);s.type='cup';for(let i=0;i<10;i++)s.stack.push({off:0,from:{dx:0,y:0},at:0});const f=s.phys;f.pivot=1;f.dir=1;f.half=36;f.rock=.16;f.rockV=.3;for(let i=0;i<300&&s.state==='play';i++){s.spawnT=9;s.wind.left=9;m(s,i);s.step(1/120);if(s.state==='play'&&f.pivot<0)return 'saved'}return s.state};
+for(const d of[50,100])ok(save(d,still)==='fail'&&save(d,(s,i)=>s.dragTo(330))==='saved','tipping stack at '+d+': falls if you wait, saved by moving under it');
+// falling objects
+const g=[0,50,100].map(d=>{let own=0,all=0,v=mk(1,d).speed;const s=mk(3,d);s.type='plate';for(let i=0;i<4000;i++){all++;own+=s.pick()==='plate'}return[v,own/all]});console.log('  speed, match share',g.map(x=>x.map(v=>v.toFixed(2)).join('/')).join('  '));
+ok(g[0][0]<g[1][0]&&g[1][0]<g[2][0]&&g[0][1]>g[1][1]&&g[1][1]>g[2][1],'faster objects and fewer matches as it gets harder');
+{const s=mk(5,50),c=[0,0,0],dirs=new Set;let p=-1;for(let i=0;i<120*600;i++){s.wind.step(1/120,[s.p.calm,s.p.lowWind,s.p.highWind]);c[s.wind.power]++;if(s.wind.power)dirs.add(s.wind.dir)}ok(c.every(x=>x>5000)&&dirs.size===2,'all three winds and both directions happen')}
 console.log(bad?bad+' FAILED':'all passed');

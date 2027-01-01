@@ -72,3 +72,30 @@ dl{margin:0;display:grid;gap:4px}dl div{display:flex;justify-content:space-betwe
 @media(max-height:700px) and (min-height:521px){#menu{gap:4px}#menu .logo{width:min(66vw,34vh)}.mascot{height:22vh}.mid{gap:4px}.mid .big{min-height:58px;font-size:27px}}
 
 .modes{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));min-height:50px;padding:4px 14px;font-size:16px;background:var(--lav)}
+
+/* difficulty slider */
+#level{width:min(88vw,370px);background:rgba(255,248,230,.93);border:3px solid var(--ink);border-radius:22px;padding:6px 12px 7px}
+#levels,#levelNames{display:flex;justify-content:space-between;margin:0 46px}
+#levels{height:74px;align-items:flex-end}
+#levels button{width:60px;margin:0 -16px;height:74px;min-height:0;padding:0;border:0;background:none;box-shadow:none;align-items:flex-end}
+#levels button:active{transform:none}
+#levels img{height:72px;transform-origin:50% 100%;transform:scale(calc(.7 + .3*var(--near,0)));opacity:calc(.8 + .2*var(--near,0));transition:transform .15s,opacity .15s}
+#levels .hop img{animation:hop .45s}
+@keyframes hop{30%{transform:translateY(-10px) scale(1.06,1.1)}65%{transform:scale(1.1,.88)}}
+.track{display:flex;align-items:center;gap:4px}.track b{flex:0 0 42px;font:800 17px "Baloo 2",Nunito,sans-serif}.track b:last-child{text-align:right}
+#difficulty{flex:1;appearance:none;-webkit-appearance:none;background:none;height:38px;cursor:pointer;touch-action:pan-y}
+#difficulty::-webkit-slider-runnable-track{height:16px;border-radius:10px;border:3px solid var(--ink);background:linear-gradient(90deg,#8fd0f5,var(--sun) 50%,var(--pink))}
+#difficulty::-moz-range-track{height:10px;border-radius:10px;border:3px solid var(--ink);background:linear-gradient(90deg,#8fd0f5,var(--sun) 50%,var(--pink))}
+#difficulty::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-11px;border-radius:50%;border:3px solid var(--ink);background:var(--orange);box-shadow:0 3px 0 var(--ink)}
+#difficulty::-moz-range-thumb{width:26px;height:26px;border-radius:50%;border:3px solid var(--ink);background:var(--orange);box-shadow:0 3px 0 var(--ink)}
+#levelNames{font-size:14px;line-height:1.2}#levelNames span{width:80px;margin:0 -26px;text-align:center}#levelNames .on{font-weight:800;color:#b82a61}
+/* wind indicator, just below the top bar */
+#wind{position:absolute;top:calc(100% + 6px);left:max(10px,env(safe-area-inset-left));display:flex;align-items:center;gap:6px;background:rgba(255,248,230,.93);border:3px solid var(--ink);border-radius:16px;padding:3px 10px 3px 6px;line-height:1.1;font-size:14px}
+#windImg{width:58px;height:40px;object-fit:contain}#wind.left #windImg{transform:scaleX(-1)}
+#wind b{display:block;white-space:nowrap}#windArrow{display:flex;gap:1px;height:15px;margin-top:2px}#windArrow svg{width:15px;height:15px;fill:#cdbfd6}
+#wind.left #windArrow{transform:scaleX(-1);justify-content:flex-end}#wind.w0 #windArrow{display:none}
+#wind.w1 svg:first-child{fill:#2f86c9}#wind.w2 svg{fill:var(--pink)}#wind.hop{animation:pop .35s}
+/* menu room for the slider */
+#menu{justify-content:safe space-evenly}#menu .logo{width:min(66vw,300px,30vh)}#menu .mascot{height:min(19vh,190px)}
+@media(max-height:700px) and (min-height:521px){#menu .logo{width:min(50vw,23vh)}#menu .mascot{height:12vh}#levels,#levels button{height:58px}#levels img{height:56px}}
+@media(max-height:520px){#menu .mascot{display:none}#menu .logo{width:min(36vw,40vh)}.mid{gap:4px}#level{padding:2px 10px}#levels,#levels button{height:46px}#levels img{height:44px}#difficulty{height:30px}.best{font-size:15px}.best b{font-size:19px}}

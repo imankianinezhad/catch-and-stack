@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Catch & Stack – Classic Edition</title>
-<meta name="claude:search" content="Catch & Stack, a cute cartoon kitchen game. The player moves a lavender creature with a tray to catch falling plates, glasses, cups, saucers and spoons, and balances them in a tall stack without mixing types. Has three lives, pack scoring, eight animal avatars, sound settings and saved best scores. Also known as a stacking, catching or balance arcade game.">
+<meta name="claude:search" content="Catch & Stack, a cute cartoon kitchen game. The player moves a lavender creature with a tray to catch falling plates, glasses, cups, saucers and spoons, and balances them in a tall stack without mixing types. Has a difficulty slider with an egg, a chick and an eagle, changing wind that pushes the stack, three lives, pack scoring, eight animal avatars, sound settings and saved best scores. Also known as a stacking, catching or balance arcade game.">
 <link rel="icon" type="image/png" href="../shared-assets/img/app-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&display=swap">
 <link rel="stylesheet" href="style.css"></head>
@@ -19,6 +19,7 @@
       <button class="ib" id="btnPause" aria-label="Pause"><img src="../shared-assets/img/i-pause.webp" alt=""></button>
     </div>
     <div class="pack"><img id="packIcon" alt="" hidden><span id="packName">Catch anything to start a pack</span><div class="bar" id="barWrap" hidden><i id="bar"></i></div><b id="packPct" hidden></b></div>
+    <div id="wind" role="img" aria-label="No wind"><img id="windImg" src="../shared-assets/img/wind-none.webp" alt=""><span><b id="windText">No wind</b><i id="windArrow"><svg viewBox="0 0 16 16"><path d="M1 6h7V1l7 7-7 7v-5H1z"/></svg><svg viewBox="0 0 16 16"><path d="M1 6h7V1l7 7-7 7v-5H1z"/></svg><svg viewBox="0 0 16 16"><path d="M1 6h7V1l7 7-7 7v-5H1z"/></svg></i></span></div>
   </div>
   <div id="note" role="status" aria-live="polite"></div>
   <div id="danger" hidden></div>
@@ -31,6 +32,11 @@
     <img class="logo" src="../shared-assets/img/logo.webp" alt="Catch & Stack">
     <img class="mascot" src="../shared-assets/img/hero-idle.webp" alt="">
     <div class="mid"><p class="best"><img src="../shared-assets/img/i-trophy.webp" alt="">Best score <b id="menuBest">0</b></p>
+    <div id="level">
+      <div id="levels"><button type="button" aria-label="Easy, Immature"><img src="../shared-assets/img/lv-egg.webp" alt=""></button><button type="button" aria-label="Medium, Cute"><img src="../shared-assets/img/lv-chick.webp" alt=""></button><button type="button" aria-label="Hard, Mature"><img src="../shared-assets/img/lv-eagle.webp" alt=""></button></div>
+      <div class="track"><b>Easy</b><input type="range" id="difficulty" min="0" max="100" value="50" aria-label="Difficulty, from Easy to Hard"><b>Hard</b></div>
+      <div id="levelNames" aria-hidden="true"><span>Immature</span><span>Cute</span><span>Mature</span></div>
+    </div>
     <button class="big" id="btnPlay"><img src="../shared-assets/img/i-play.webp" alt="">Play</button></div>
     <div class="tools">
       <button data-open="help"><img src="../shared-assets/img/i-help.webp" alt="">How to play</button>
@@ -52,7 +58,8 @@
       <li><img src="../shared-assets/img/tray.webp" alt=""><span><b>Move</b> Drag anywhere on the screen, or use the arrow keys or A and D.</span></li>
       <li><img src="../shared-assets/img/plate.webp" alt=""><span><b>Start a pack</b> Your first catch picks the type. A plate starts a Plate Pack.</span></li>
       <li><img src="../shared-assets/img/cup.webp" alt=""><span><b>Match</b> Catch only that type. A wrong item breaks the pack and costs a heart.</span></li>
-      <li><img src="../shared-assets/img/fx-drops.webp" alt=""><span><b>Balance</b> Tall stacks wobble. If yours does, slow down until it is steady.</span></li>
+      <li><img src="../shared-assets/img/fx-drops.webp" alt=""><span><b>Balance</b> Tall stacks tip over. If yours leans, move to the same side to get back under it.</span></li>
+      <li><img src="../shared-assets/img/wind-high.webp" alt=""><span><b>Wind</b> The cloud shows how hard the wind blows and which way. It pushes your stack.</span></li>
       <li><img src="../shared-assets/img/bonus-star.webp" alt=""><span><b>Finish</b> Reach the Goal line to score. Star cookies add a bonus.</span></li>
     </ol>
     <button class="big" id="btnHelpOk">Got it!</button></div></section>
@@ -90,5 +97,5 @@
     <button class="alt" id="btnMenu"><img src="../shared-assets/img/i-home.webp" alt="">Main menu</button></div></section>
   <div id="toast" hidden role="status"><img src="../shared-assets/img/i-trophy.webp" alt=""><span></span></div>
 </div>
-<script src="js/config.js"></script><script src="js/storage.js"></script><script src="js/sim.js"></script><script src="js/audio.js"></script><script src="js/render.js"></script><script src="js/main.js"></script>
+<script src="js/config.js"></script><script src="js/storage.js"></script><script src="js/physics.js"></script><script src="js/sim.js"></script><script src="js/audio.js"></script><script src="js/render.js"></script><script src="js/main.js"></script>
 </body></html>

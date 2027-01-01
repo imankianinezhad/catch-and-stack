@@ -2,7 +2,7 @@
 (function () {
   const P = 'catch_stack_classic_', K = { profile: P + 'profile', settings: P + 'settings', stats: P + 'stats' };
   const OLD = 'catch-and-stack-v1', DRAFT = P + 'draft';
-  const PARTS = { profile: ['nick', 'avatar', 'helpSeen'], settings: ['audio'] };
+  const PARTS = { profile: ['nick', 'avatar', 'helpSeen'], settings: ['audio', 'difficulty'] };
   const read = k => { try { const d = JSON.parse(localStorage.getItem(k)); return d && typeof d === 'object' ? d : null; } catch { return null; } };
   CS.storage = {
     load() {

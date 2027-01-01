@@ -7,7 +7,7 @@ fails=[]
 def ok(c,m): print(('ok   ' if c else 'FAIL ')+name+': '+m); c or fails.append(m)
 DROP="(t)=>{const s=CS.debug.sim,f=s.add(t,s.topX);f.y=s.topY-f.h/2-1;s.spawnT=9;CS.debug.tick(1/60)}"
 with P() as p:
-  b=p.chromium.launch(executable_path='/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell',args=['--no-sandbox']);c=b.new_context(viewport={'width':w,'height':h},has_touch=touch,device_scale_factor=2 if touch else 1);g=c.new_page()
+  b=p.chromium.launch(executable_path='/opt/pw-browsers/chromium_headless_shell');c=b.new_context(viewport={'width':w,'height':h},has_touch=touch,device_scale_factor=2 if touch else 1);g=c.new_page()
   er=[];g.on('pageerror',lambda x:er.append(str(x)));g.on('requestfailed',lambda r:er.append('req '+r.url) if '127.0.0.1' in r.url else None)
   g.goto(U,wait_until='domcontentloaded');g.wait_for_selector('#profile:not([hidden])',timeout=15000)
   shot=lambda n:g.screenshot(path=f'/tmp/w/shot-{name}-{n}.png')
@@ -16,8 +16,16 @@ with P() as p:
   g.fill('#nick','Mina');g.click('[data-av=fox]');g.click('#btnSaveProfile');g.wait_for_timeout(300);shot('menu')
   ok(g.evaluate('CS.audio.context.state')=='running','audio runs after a tap')
   ok(g.inner_text('#menuName')=='Mina','nickname on menu')
+  ok(g.input_value('#difficulty')=='50' and g.inner_text('#levelNames .on')=='Cute','slider starts in the middle')
+  r=g.locator('#difficulty').bounding_box();g.mouse.move(r['x']+r['width']/2,r['y']+r['height']/2);g.mouse.down();g.mouse.move(r['x']+r['width']-2,r['y']+r['height']/2,steps=6);g.mouse.up()
+  ok(g.input_value('#difficulty')=='100' and g.inner_text('#levelNames .on')=='Mature','dragging right reaches Mature');g.wait_for_timeout(300);shot('hard')
+  g.click('#levels button:nth-child(1)');ok(g.input_value('#difficulty')=='0' and g.inner_text('#levelNames .on')=='Immature','tapping the egg picks Immature')
   g.click('#btnPlay');ok(g.is_visible('#help'),'first play shows how to play');shot('help');g.click('#btnHelpOk');g.wait_for_timeout(500)
   ok(g.evaluate('CS.debug.mode')=='play','game starts')
+  ok(g.evaluate('CS.debug.sim.difficulty')==0 and g.inner_text('#windText')=='No wind','game uses the slider, starts calm')
+  for pw,d,t in [(1,1,'Low wind'),(2,-1,'High wind')]:
+    g.evaluate('([p,d])=>CS.debug.sim.wind.set(p,d)',[pw,d]);g.wait_for_timeout(120);ok(g.inner_text('#windText')==t and g.evaluate("document.querySelector('#wind').classList.contains('left')")==(d<0),t+' shown with its direction')
+  g.evaluate('CS.debug.sim.wind.set(0)')
   x0=g.evaluate('CS.debug.sim.hero.x')
   if touch:
     s=c.new_cdp_session(g);T=lambda t,x:s.send('Input.dispatchTouchEvent',{'type':t,'touchPoints':[] if t=='touchEnd' else [{'x':x,'y':h*.7}]})
@@ -32,8 +40,8 @@ with P() as p:
   g.click('#pause [data-open=sound]');shot('sound');g.click('label.sw:has(#musicOn)');ok(g.evaluate('!CS.audio.settings.musicOn&&CS.audio.settings.sfxOn'),'music off, effects still on')
   g.fill('#volSfx','40');g.click('#sound [data-back]');g.click('#btnResume')
   g.evaluate("([d,t])=>{const f=eval(d);while(CS.debug.sim.stack.length<CS.debug.sim.needed-2)f(t)}",[DROP,ty]);g.wait_for_timeout(200);shot('tall')
-  g.evaluate("CS.debug.sim.falling=[];CS.debug.sim.spawnT=9;CS.debug.sim.tilt=.3");g.wait_for_timeout(350);shot('wobble');ok(g.evaluate("CS.audio.played.includes('wobble')"),'wobble warning')
-  g.evaluate("CS.debug.sim.tilt=CS.debug.sim.tiltV=0");g.evaluate("([d,t])=>{const f=eval(d);while(CS.debug.sim.state==='play')f(t)}",[DROP,ty]);g.wait_for_timeout(1900);shot('complete')
+  g.evaluate("CS.debug.sim.falling=[];CS.debug.sim.spawnT=9;CS.debug.sim.wind.set(0);CS.debug.sim.p=CS.levelAt(50);(f=>{f.pivot=1;f.dir=1;f.half=30;f.rock=.13;f.rockV=.1})(CS.debug.sim.phys)");g.wait_for_timeout(350);shot('wobble');ok(g.evaluate("CS.audio.played.includes('wobble')"),'wobble warning')
+  g.evaluate("CS.debug.sim.phys.reset()");g.evaluate("([d,t])=>{const f=eval(d);while(CS.debug.sim.state==='play')f(t)}",[DROP,ty]);g.wait_for_timeout(1900);shot('complete')
   ok(g.is_visible('#success'),'success card');sc=g.evaluate('CS.debug.sim.score');ok(sc>0,'score after pack')
   g.wait_for_timeout(2300);ok(g.evaluate("CS.debug.sim.state==='play'&&!CS.debug.sim.stack.length"),'new pack after celebration');ok(g.inner_text('#hudScore')==f'{sc:,}','HUD score')
   for i in range(3):
@@ -43,7 +51,7 @@ with P() as p:
   g.wait_for_timeout(300);ok(g.is_visible('#over'),'game over screen');shot('over')
   ok(g.inner_text('#overScore')==f'{sc:,}','final score');ok(g.is_visible('#newBest'),'new best')
   g.click('#btnMenu');g.reload();g.wait_for_selector('#menu:not([hidden])')
-  s=g.evaluate('CS.debug.save');ok(s['nick']=='Mina' and s['avatar']=='fox' and s['best']==sc and s['packs']==1 and s['games']==1 and s['total']==sc,'profile kept after reload')
+  s=g.evaluate('CS.debug.save');ok(s['nick']=='Mina' and s['avatar']=='fox' and s['best']==sc and s['packs']==1 and s['games']==1 and s['total']==sc and s['difficulty']==0,'profile kept after reload')
   ok(g.evaluate('!CS.audio.settings.musicOn&&CS.audio.settings.sfx===.4'),'sound settings kept')
   for o in ['stats','themes']: g.click(f'#menu [data-open={o}]');shot(o);g.click(f'#{o} [data-back]')
   over=g.evaluate("[...document.querySelectorAll('#menu *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.right>innerWidth+1||r.left<-1)}).length");ok(over==0,'menu fits width')

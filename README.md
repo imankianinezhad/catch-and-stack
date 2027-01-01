@@ -1,8 +1,10 @@
 # Catch & Stack: two editions
 
     index.html          Main menu. Reads both games' saves, never writes them.
-    classic-edition/    The original game. Rules, physics, drawing and sound files are unchanged copies.
-      js/               config (numbers), sim (rules), render, audio, storage (saves), main (screens)
+    classic-edition/    Packs with a goal line, a difficulty slider and wind.
+      js/config.js      Every tunable number. CS.LEVELS holds Easy, Medium and Hard side by side
+      js/physics.js     Stack (bending, sliding, tipping) and wind
+      js/               sim (rules), render, audio, storage (saves), main (screens)
     endless-edition/    The new game, with its own code.
       js/config.js      Every tunable number: objects, power-ups, levels, milestones, physics, spawning
       js/physics.js     Stack: mass, grip, centre of gravity, slipping, wobble
@@ -25,5 +27,6 @@ save (catch-and-stack-v1) once, if it is in the same browser and at the same add
 
 ## Tests
     node tests/classic-test.js
+    python3 tests/classic-e2e.py phone 390 780 1      (needs the server below)
     node tests/endless-test.js
     python3 -m http.server 8123    then    node tests/e2e.js phone 390 780 1

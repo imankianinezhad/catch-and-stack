@@ -1,19 +1,13 @@
 // The rules of the game, with no drawing and no sound. It reports what happened through this.events.
 (function () {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const curve = (pts, x) => {
-    for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) {
-      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
-      return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
-    }
-    return pts[pts.length - 1][1];
-  };
 
   class Sim {
     constructor(theme, cfg, rng) {
       this.theme = theme; this.cfg = cfg; this.rng = rng || Math.random;
+      this.phys = new CS.StackPhysics(); this.wind = new CS.Wind(cfg.wind, () => this.rng());
       this.resize(390, 800, 90, 764);
-      this.reset();
+      this.reset(50);
     }
     // W, H: game area. hudY: bottom of the top bar. floorY: where the feet stand.
     resize(W, H, hudY, floorY) {
@@ -24,7 +18,10 @@
       this.targetH = Math.min(this.playH * this.cfg.targetShare, this.baseY - hudY - 40);
       if (this.hero) { this.hero.x *= k; this.hero.tx = this.hero.x; for (const f of this.falling) f.x *= k; }
     }
-    reset() {
+    // difficulty: 0 (Easy) to 100 (Hard)
+    reset(difficulty) {
+      if (difficulty != null) { this.difficulty = difficulty; this.p = CS.levelAt(difficulty); }
+      this.wind.reset();
       this.state = 'play'; this.t = 0; this.stateT = 0;
       this.score = 0; this.lives = this.cfg.lives; this.packs = 0;
       this.hero = { x: this.W / 2, tx: this.W / 2, v: 0, a: 0, dir: 0 };
@@ -32,7 +29,7 @@
       this.result = null; this.clearPack();
     }
     clearPack() {
-      this.type = null; this.stack = []; this.tilt = 0; this.tiltV = 0; this.danger = 0;
+      this.type = null; this.stack = []; this.phys.reset(); this.danger = 0; this.calmT = 0;
       this.warning = false; this.everWarned = false; this.perfects = 0; this.stars = 0;
     }
     emit(t, d) { this.events.push(Object.assign({ t }, d)); }
@@ -43,11 +40,14 @@
     neededFor(type) { return Math.max(2, Math.round(this.targetH / this.theme.objects[type].step)); }
     get share() { return this.stackH / this.playH; }
     get progress() { return this.type ? clamp(this.stack.length / this.needed, 0, 1) : 0; }
-    get sway() { return Math.hypot(this.tilt, this.tiltV / this.cfg.balance.omega); }
-    // sideways shift of the stack at height h above the tray
-    lean(h) { const f = clamp(h / this.targetH, 0, 1.1); return this.tilt * h * 0.55 * Math.sqrt(f); }
-    itemX(i) { return this.hero.x + this.stack[i].off + this.lean((i + 0.5) * this.def.step); }
-    get topX() { return this.stack.length ? this.itemX(this.stack.length - 1) : this.hero.x; }
+    // the facts the physics needs about the current stack
+    get body() {
+      const p = Object.assign({}, this.p); p.inertia *= 1 + this.cfg.physics.perLevel * this.level;
+      return { items: this.stack, step: this.def.step, base: this.def.base, full: this.targetH, g: this.cfg.physics.gravity, p };
+    }
+    poses() { const b = this.body; return this.stack.map((_, i) => this.phys.pose(i, b)); }
+    get top() { const n = this.stack.length; return n ? this.phys.pose(n - 1, this.body, n * this.def.step) : { x: 0, y: 0, r: 0 }; }
+    get topX() { return this.hero.x + this.top.x; }
     get topY() { return this.baseY - this.stackH; }
 
     dragTo(x) { this.hero.tx = clamp(x, 40, this.W - 40); this.hero.dir = 0; }
@@ -58,7 +58,7 @@
       this.stateT += dt;
       if (this.state === 'over') return;
       this.moveHero(dt);
-      if (this.state === 'play') { this.t += dt; this.balance(dt); if (this.state === 'play') { this.spawn(dt); this.fall(dt); } }
+      if (this.state === 'play') { this.t += dt; this.blow(dt); this.balance(dt); if (this.state === 'play') { this.spawn(dt); this.fall(dt); } }
       else if (this.state === 'fail' && this.stateT >= this.cfg.time.fail) {
         if (this.lives <= 0) { this.setState('over'); this.emit('over'); } else { this.setState('play'); this.spawnT = 0.35; this.emit('ready'); }
       } else if (this.state === 'complete' && this.stateT >= this.cfg.time.complete) {
@@ -80,28 +80,23 @@
       h.a = (h.v - v0) / dt;
     }
 
+    blow(dt) {
+      const w = this.wind, p = this.p; w.step(dt, [p.calm, p.lowWind, p.highWind]);
+      if (w.changed) { w.changed = false; this.emit('wind', { power: w.power, dir: w.dir }); }
+    }
     balance(dt) {
       if (!this.type) return;
-      const b = this.cfg.balance, w = b.omega;
-      const g = curve(b.sensitivity, this.share) * (1 + b.perLevel * this.level);
-      let cog = 0; for (const s of this.stack) cog += s.off; cog /= this.stack.length || 1;
-      const rest = cog / 60 * 0.06 * g;                       // a crooked stack leans a little to its heavy side
-      this.tiltV += (-w * w * (this.tilt - rest) - 2 * b.damping * w * this.tiltV) * dt - g * b.push * this.hero.a * dt * w;
-      this.tilt = clamp(this.tilt + this.tiltV * dt, -0.42, 0.42);
-      const s = this.sway;
-      if (s > b.warnAt && this.share >= b.safeBelow) {
-        if (!this.warning) { this.warning = true; this.everWarned = true; this.emit('wobble'); }
-        this.danger += dt / b.recoverTime * clamp(0.55 + (s - b.warnAt) / 0.25, 0.55, 1);
-        if (this.danger >= 1) this.failPack('balance');
-      } else {
-        this.danger = Math.max(0, this.danger - dt * 0.9);
-        if (this.warning && this.danger < 0.05) { this.warning = false; this.emit('steady'); }
-      }
+      const f = this.phys, push = this.wind.push * this.p.windEffect * this.def.wind;
+      f.step(dt, this.body, this.hero.a, push);
+      this.danger = clamp(f.rock / f.limit, 0, 1) * (f.pivot >= 0 ? 1 : 0);
+      if (f.fallen) { this.failPack('balance'); return; }
+      if (this.danger > 0.14) { this.calmT = 0; if (!this.warning) { this.warning = true; this.everWarned = true; this.emit('wobble'); } }
+      else if (this.warning && (this.calmT += dt) > 0.5) { this.warning = false; this.emit('steady'); }
     }
 
     pick() {
-      const o = this.theme.objects, r = this.rng, s = this.cfg.spawn;
-      if (this.type && (this.misses >= s.maxMissesInRow || r() < s.matchShare)) { this.misses = 0; return this.type; }
+      const o = this.theme.objects, r = this.rng;
+      if (this.type && (this.misses >= this.p.maxMisses || r() < this.p.match)) { this.misses = 0; return this.type; }
       const names = Object.keys(o).filter(n => n !== this.type);
       let x = r() * names.reduce((a, n) => a + o[n].weight, 0);
       if (this.type) this.misses++;
@@ -113,11 +108,11 @@
       const f = { id: ++this.id, type, x, y: -30, w: d.w, h: d.h, vy: this.speed, passed: false, spin: this.rng() * 6 };
       this.falling.push(f); this.lastSpawn = f; return f;
     }
-    get speed() { const s = this.cfg.spawn; return (s.speed + s.speedPerLevel * this.level) * this.H / 800; }
+    get speed() { return (this.p.fallSpeed + this.p.fallPerLevel * this.level) * this.H / 800; }
     spawn(dt) {
       this.spawnT -= dt; if (this.spawnT > 0) return;
       const s = this.cfg.spawn, r = this.rng, L = this.level, lo = 58, hi = this.W - 58;
-      this.spawnT += Math.max(s.minInterval, s.interval - 0.025 * L);
+      this.spawnT += Math.max(s.minInterval, this.p.interval - 0.025 * L);
       if (r() < this.theme.special.star.chance && this.type && this.lastSpawn && this.lastSpawn.type !== 'star') { this.add('star', lo + r() * (hi - lo)); return; }
       const type = this.pick(), last = this.lastSpawn;
       let x = lo + r() * (hi - lo);
@@ -132,7 +127,9 @@
     }
 
     fall(dt) {
+      const drift = this.p.windDrift * this.wind.v / this.cfg.wind.speeds[2];      // the wind carries falling objects along
       for (const f of this.falling) {
+        f.x = clamp(f.x + drift * dt, 40, this.W - 40);
         const b0 = f.y + f.h / 2; f.y += f.vy * dt; const b1 = f.y + f.h / 2;
         if (f.passed || f.gone) continue;
         const top = this.topY;
@@ -155,8 +152,9 @@
       if (first) { this.type = f.type; this.misses = 0; }
       const d = this.def, prev = this.stack.length ? this.stack[this.stack.length - 1].off : 0;
       const perfect = Math.abs(dx) < d.w * 0.14 + 8;
-      const off = clamp(prev * 0.7 + clamp(dx * 0.22, -9, 9), -d.w * 0.16, d.w * 0.16);
+      const off = clamp(prev * 0.85 + clamp(dx * this.p.landOff, -d.base * 0.2, d.base * 0.2), prev - d.base * 0.3, prev + d.base * 0.3);
       this.stack.push({ off, from: { dx: f.x - this.hero.x, y: f.y }, at: this.t });
+      this.phys.land(this.body, dx, f.vy);
       if (perfect) this.perfects++;
       this.emit(first ? 'first' : 'catch', { x: f.x, y: this.topY, type: f.type, perfect, n: this.stack.length });
       if (this.stack.length >= this.needed) this.completePack();
@@ -164,8 +162,10 @@
 
     failPack(reason, wrong) {
       this.lives--;
-      const items = this.stack.map((s, i) => ({ x: this.itemX(i), y: this.baseY - (i + 0.5) * this.def.step, i }));
-      this.emit('fail', { reason, type: this.type, items, lives: this.lives, dir: Math.sign(this.tilt) || 1, wrong: wrong && wrong.type });
+      const f = this.phys, spin = f.pivot >= 0 ? f.dir * f.rockV : 0;
+      // every object keeps the speed it had when the stack let go
+      const items = this.poses().map((q, i) => { const up = f.pivot >= 0 && i >= f.pivot; return { x: this.hero.x + q.x, y: this.baseY - q.y, r: q.r, vx: this.hero.v * 0.35 + (up ? spin * (q.y - f.pivot * this.def.step) * 1.4 : 0), vr: up ? spin : 0, i }; });
+      this.emit('fail', { reason, type: this.type, items, lives: this.lives, dir: f.dir, wrong: wrong && wrong.type });
       const drop = this.falling.filter(f => !f.gone); this.falling = []; this.emit('clear', { items: drop });
       this.clearPack(); this.setState('fail');
     }
@@ -181,7 +181,7 @@
       this.score += total;
       this.result = { type: this.type, n, value, base, bonuses, total, steady: !this.everWarned, stars: this.stars };
       const drop = this.falling.filter(f => !f.gone); this.falling = []; this.emit('clear', { items: drop });
-      this.warning = false; this.danger = 0; this.tilt = this.tiltV = 0;
+      this.warning = false; this.danger = 0; this.phys.reset();
       this.setState('complete'); this.emit('complete', this.result);
     }
   }

@@ -5,9 +5,10 @@
   const avImg = a => '../shared-assets/img/av-' + a + '.webp', num = n => n.toLocaleString('en-US');
 
   // ---- saved data ----
-  const save = { nick: '', avatar: 'cat', best: 0, total: 0, packs: 0, games: 0, items: 0, bestPack: 0, types: {}, awards: {}, helpSeen: false, audio: {} };
+  const save = { nick: '', avatar: 'cat', best: 0, total: 0, packs: 0, games: 0, items: 0, bestPack: 0, types: {}, awards: {}, helpSeen: false, audio: {}, difficulty: 50 };
   Object.assign(save, CS.storage.load());
   if (!AV.some(a => a[0] === save.avatar)) save.avatar = 'cat';
+  save.difficulty = Number.isFinite(+save.difficulty) ? Math.max(0, Math.min(100, Math.round(+save.difficulty))) : 50;
   const store = () => CS.storage.save(save);
   A.set(save.audio);
 
@@ -33,6 +34,29 @@
     if (name === 'profile') openProfile(); if (name === 'stats') fillStats(); if (name === 'sound') fillSound(); show(name);
   }
   function fillPlayer() { for (const id of ['hudAvatar', 'menuAvatar', 'overAvatar']) $(id).src = avImg(save.avatar); for (const id of ['hudName', 'menuName', 'overName']) $(id).textContent = save.nick; $('menuBest').textContent = num(save.best); }
+
+  // ---- difficulty slider ----
+  const LV = [...$('levels').children], slider = $('difficulty');
+  function setDifficulty(v, sound) {
+    v = Math.round(v); if (Math.abs(v - 50) <= 4) v = 50;                      // the middle has a small magnet
+    const i = CS.levelIndex(v), changed = i !== CS.levelIndex(save.difficulty); save.difficulty = v; slider.value = v;
+    slider.style.setProperty('--v', v + '%'); slider.setAttribute('aria-valuetext', CS.LEVEL_NAMES[i] + ', ' + v + ' of 100');
+    LV.forEach((b, j) => { const near = Math.max(0, 1 - Math.abs(v - j * 50) / 50); b.style.setProperty('--near', near.toFixed(3)); b.classList.toggle('on', j === i); b.setAttribute('aria-pressed', j === i); });
+    [...$('levelNames').children].forEach((e, j) => e.classList.toggle('on', j === i));
+    if (changed && sound) { A.play('catch', i * 4); LV[i].classList.remove('hop'); void LV[i].offsetWidth; LV[i].classList.add('hop'); }
+  }
+  slider.addEventListener('input', () => setDifficulty(+slider.value, true));
+  slider.addEventListener('change', store);
+  LV.forEach((b, i) => b.addEventListener('click', () => { setDifficulty(i * 50, true); store(); }));
+  setDifficulty(save.difficulty);
+
+  // ---- wind indicator ----
+  const WIND = [['wind-none', 'No wind'], ['wind-low', 'Low wind'], ['wind-high', 'High wind']];
+  function windSign() {
+    const { power, dir } = sim.wind, [img, text] = WIND[power], e = $('wind');
+    e.className = 'w' + power + (dir < 0 ? ' left' : ''); $('windImg').src = '../shared-assets/img/' + img + '.webp'; $('windText').textContent = text;
+    e.setAttribute('aria-label', text + (power ? (dir < 0 ? ', blowing left' : ', blowing right') : ''));
+  }
 
   let picked = save.avatar;
   function openProfile() {
@@ -69,7 +93,7 @@
   let counted = null;
   function start() {
     if (!save.helpSeen) { back = 'play'; show('help'); return; }
-    save.games++; store(); view.clearFx(); sim.reset(); mode = 'play'; paused = false; counted = {}; keysDown.clear();
+    save.games++; store(); view.clearFx(); sim.reset(save.difficulty); windSign(); mode = 'play'; paused = false; counted = {}; keysDown.clear();
     $('success').hidden = true; $('hud').hidden = false; $('danger').hidden = true; show(null); hearts(3); measure(); sim.hero.x = sim.hero.tx = sim.W / 2; hud(true); A.scene('game'); A.duck(1); A.play('start'); note('Catch & Stack!');
   }
   let paused = false;
@@ -77,7 +101,7 @@
   function resume() { paused = false; last = 0; A.duck(1); show(null); }
   function finish() {
     mode = 'over'; const isBest = sim.score > 0 && sim.score >= save.best && sim.score > startBest(); save.best = Math.max(save.best, sim.score); store();
-    $('overScore').textContent = num(sim.score); $('newBest').hidden = !isBest; $('overStats').innerHTML = rows([['Completed packs', sim.packs], ['Best score', num(save.best)], ['Lives lost', CS.CFG.lives - sim.lives]]);
+    $('overScore').textContent = num(sim.score); $('newBest').hidden = !isBest; $('overStats').innerHTML = rows([['Level', CS.LEVEL_NAMES[CS.levelIndex(sim.difficulty)]], ['Completed packs', sim.packs], ['Best score', num(save.best)], ['Lives lost', CS.CFG.lives - sim.lives]]);
     $('danger').hidden = true; A.duck(0.5); show('over');
   }
   const startBest = () => counted.best == null ? -1 : counted.best;
@@ -108,6 +132,7 @@
     miss(e) { view.add({ img: e.type === 'star' ? 'bonus-star' : theme.objects[e.type].img, x: e.x, y: e.y - 8, w: 40, h: 40 * (e.type === 'star' ? 0.97 : theme.objects[e.type].h / theme.objects[e.type].w), vy: -90, g: 500, vr: 3, life: 0.4 }); },
     wobble() { A.play('wobble'); note("Careful!\nIt's Wobbling!", true, '', true); },
     steady() { view.say('Phew!', sim.topX, sim.topY - 24, '#8fd0f5'); },
+    wind(e) { windSign(); if (e.power === 2) A.play('whoosh'); const el = $('wind'); el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); },
     wrong(e) { A.play('wrong'); view.fx('fx-burst', e.x, e.y, 110); },
     clear(e) { for (const f of e.items) { const d = f.type === 'star' ? theme.special.star : theme.objects[f.type]; view.add({ img: d.img, x: f.x, y: f.y, w: f.w, h: f.h, vy: 60, life: 0.35 }); } },
     fail(e) {
@@ -167,7 +192,7 @@
   }
 
   // ---- load pictures ----
-  const names = ['hero-stand', 'hero-run1', 'hero-wobble', 'hero-win', 'hero-sad', 'tray', 'bonus-star', 'fx-star', 'fx-sparkle', 'fx-dust', 'fx-burst', 'fx-drops', 'fx-spiral'];
+  const names = ['hero-stand', 'hero-run1', 'hero-wobble', 'hero-win', 'hero-sad', 'tray', 'bonus-star', 'wind-none', 'wind-low', 'wind-high', 'fx-star', 'fx-sparkle', 'fx-dust', 'fx-burst', 'fx-drops', 'fx-spiral'];
   for (const o of Object.values(theme.objects)) names.push(o.img, ...o.shards);
   const images = {}, list = [...new Set(names)]; let done = 0;
   Promise.all(list.map(n => new Promise(r => { const im = new Image(); im.onload = () => { images[n] = im; r(); }; im.onerror = r; im.src = '../shared-assets/img/' + n + '.webp'; }).then(() => { $('loadText').textContent = 'Setting the table… ' + Math.round(++done / list.length * 100) + '%'; }))).then(() => {
